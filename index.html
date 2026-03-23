@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>N-Reinas · Algoritmo Genético</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #0a0a14;
+      --panel:     #12121f;
+      --card:      #1a1a2e;
+      --border:    #2a2a40;
+      --accent:    #7c3aed;
+      --accent2:   #06b6d4;
+      --success:   #10b981;
+      --warn:      #f59e0b;
+      --error:     #ef4444;
+      --text:      #f1f5f9;
+      --text2:     #94a3b8;
+      --text3:     #475569;
+      --light-sq:  #e2e8f0;
+      --dark-sq:   #334155;
+      --queen-bg:  #7c3aed;
+      --queen:     #fbbf24;
+      --conflict:  #ef4444;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, var(--accent) 0%, #4f46e5 100%);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    header h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+    header span { font-size: 0.85rem; opacity: 0.75; }
+
+    /* ── Layout ── */
+    main {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      padding: 20px;
+      flex: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent2);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── Form controls ── */
+    .field { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text2);
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+    input[type="number"], select {
+      width: 100%;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    input[type="number"]:focus, select:focus { border-color: var(--accent); }
+    select option { background: var(--card); }
+
+    /* Range slider */
+    .range-row { display: flex; align-items: center; gap: 10px; }
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+    .range-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent2);
+      min-width: 38px;
+      text-align: right;
+    }
+
+    /* Radio buttons */
+    .radio-group { display: flex; gap: 10px; }
+    .radio-opt {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .radio-opt input { display: none; }
+    .radio-opt:has(input:checked) {
+      border-color: var(--accent);
+      background: rgba(124, 58, 237, 0.15);
+      color: #c4b5fd;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 8px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: #6d28d9; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-danger {
+      background: transparent;
+      color: var(--error);
+      border: 1px solid var(--error);
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(239,68,68,0.1); }
+    .btn-danger:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Progress */
+    .progress-wrap { margin-top: 10px; }
+    .progress-label { font-size: 0.75rem; color: var(--text2); margin-bottom: 5px; }
+    .progress-bar {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 3px;
+      transition: width 0.3s ease, background 0.5s;
+      width: 0%;
+    }
+    .progress-fill.done { background: var(--success); }
+
+    /* Log */
+    #log {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      height: 160px;
+      overflow-y: auto;
+      line-height: 1.7;
+      color: var(--text2);
+    }
+    #log .ok    { color: var(--success); }
+    #log .warn  { color: var(--warn); }
+    #log .info  { color: var(--accent2); }
+    #log .err   { color: var(--error); }
+
+    /* Result badges */
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .badge {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .badge-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: var(--accent2);
+      display: block;
+    }
+    .badge-lbl {
+      font-size: 0.7rem;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .badge.success .badge-val { color: var(--success); }
+    .badge.warn    .badge-val { color: var(--warn); }
+
+    /* Board canvas */
+    #board-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 340px;
+      position: relative;
+    }
+    #board {
+      display: grid;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      transition: background 0.2s;
+    }
+    .cell.light    { background: var(--light-sq); }
+    .cell.dark     { background: var(--dark-sq); }
+    .cell.queen    { background: var(--queen-bg); }
+    .cell.conflict { background: var(--conflict); }
+    .cell.queen .piece, .cell.conflict .piece { color: var(--queen); }
+
+    /* Placeholder board msg */
+    #board-placeholder {
+      text-align: center;
+      color: var(--text3);
+      font-size: 0.85rem;
+      line-height: 2;
+    }
+
+    /* Chart canvas */
+    #chart-wrap { margin-top: 16px; }
+    #evo-chart  { width: 100%; height: 120px; }
+
+    /* Right column */
+    .right-col { display: flex; flex-direction: column; gap: 16px; }
+
+    /* API URL bar */
+    .api-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 16px;
+    }
+    .api-bar label { font-size: 0.75rem; color: var(--text3); white-space: nowrap; }
+    .api-bar input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--accent2);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      outline: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>♛ N-Reinas · Algoritmo Genético</h1>
+  <span>Inteligencia Artificial · FUP</span>
+</header>
+
+<main>
+  <!-- ── Panel izquierdo ── -->
+  <aside>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">🔗 Configuración API</div>
+      <div class="api-bar">
+        <label>URL</label>
+        <input type="text" id="api-url" value="https://nqueens-api.onrender.com" placeholder="https://tu-api.onrender.com">
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">⚙️ Parámetros</div>
+
+      <div class="field">
+        <label>Tamaño N (tablero N×N)</label>
+        <input type="number" id="p-n" value="8" min="4" max="30">
+      </div>
+      <div class="field">
+        <label>Tamaño de la población</label>
+        <input type="number" id="p-pob" value="100" min="10" max="1000">
+      </div>
+      <div class="field">
+        <label>Máx. generaciones</label>
+        <input type="number" id="p-gen" value="500" min="10" max="5000">
+      </div>
+      <div class="field">
+        <label>Tasa de mutación</label>
+        <div class="range-row">
+          <input type="range" id="p-mut" min="0" max="0.5" step="0.01" value="0.1" oninput="document.getElementById('mut-val').textContent=parseFloat(this.value).toFixed(2)">
+          <span class="range-val" id="mut-val">0.10</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Élite (fracción preservada)</label>
+        <div class="range-row">
+          <input type="range" id="p-elite" min="0" max="0.5" step="0.01" value="0.1" oninput="document.getElementById('elite-val').textContent=parseFloat(this.value).toFixed(2)">
+          <span class="range-val" id="elite-val">0.10</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Método de selección</label>
+        <div class="radio-group">
+          <label class="radio-opt">
+            <input type="radio" name="metodo" value="torneo" checked> 🏆 Torneo
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="metodo" value="ruleta"> 🎡 Ruleta
+          </label>
+        </div>
+      </div>
+      <div class="field" id="k-field">
+        <label>k — participantes por torneo</label>
+        <input type="number" id="p-k" value="3" min="2" max="10">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">▶ Ejecución</div>
+      <button class="btn btn-primary" id="btn-run" onclick="ejecutar()">▶  Ejecutar Algoritmo</button>
+      <button class="btn btn-danger"  id="btn-stop" onclick="detener()" disabled>⏹  Detener</button>
+
+      <div class="progress-wrap">
+        <div class="progress-label" id="prog-label">Listo</div>
+        <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="card-title" style="margin-bottom:8px">📋 Log</div>
+        <div id="log"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Panel derecho ── -->
+  <div class="right-col">
+    <!-- Resultado numérico -->
+    <div class="card" id="result-card" style="display:none">
+      <div class="card-title">✅ Resultado</div>
+      <div class="result-grid">
+        <div class="badge" id="b-estado"><span class="badge-val" id="v-estado">—</span><span class="badge-lbl">Estado</span></div>
+        <div class="badge"><span class="badge-val" id="v-conflictos">—</span><span class="badge-lbl">Conflictos</span></div>
+        <div class="badge"><span class="badge-val" id="v-aptitud">—</span><span class="badge-lbl">Aptitud</span></div>
+        <div class="badge"><span class="badge-val" id="v-gen">—</span><span class="badge-lbl">Generación</span></div>
+        <div class="badge"><span class="badge-val" id="v-tiempo">—</span><span class="badge-lbl">Tiempo (s)</span></div>
+        <div class="badge"><span class="badge-val" id="v-n">—</span><span class="badge-lbl">N reinas</span></div>
+      </div>
+      <div style="font-size:0.75rem;color:var(--text3);font-family:'JetBrains Mono',monospace" id="v-cromo"></div>
+    </div>
+
+    <!-- Tablero -->
+    <div class="card">
+      <div class="card-title">♟ Tablero</div>
+      <div id="board-wrap">
+        <div id="board-placeholder">
+          <div style="font-size:2rem;margin-bottom:8px">♛</div>
+          Ejecuta el algoritmo para ver la solución
+        </div>
+        <div id="board" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- Gráfica de evolución -->
+    <div class="card" id="chart-card" style="display:none">
+      <div class="card-title">📈 Evolución de la aptitud</div>
+      <div id="chart-wrap">
+        <canvas id="evo-chart"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── Estado global ────────────────────────────────────────────────────
+let abortCtrl = null;
+let corriendo = false;
+
+// ── Utilidades ───────────────────────────────────────────────────────
+function log(msg, cls='') {
+  const el = document.getElementById('log');
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setProgress(pct, label, done=false) {
+  const fill = document.getElementById('prog-fill');
+  fill.style.width = pct + '%';
+  fill.classList.toggle('done', done);
+  document.getElementById('prog-label').textContent = label;
+}
+
+// ── Leer parámetros del formulario ───────────────────────────────────
+function getParams() {
+  return {
+    n:                parseInt(document.getElementById('p-n').value),
+    tam_poblacion:    parseInt(document.getElementById('p-pob').value),
+    max_generaciones: parseInt(document.getElementById('p-gen').value),
+    tasa_mutacion:    parseFloat(document.getElementById('p-mut').value),
+    elite_ratio:      parseFloat(document.getElementById('p-elite').value),
+    metodo_seleccion: document.querySelector('input[name="metodo"]:checked').value,
+    k_torneo:         parseInt(document.getElementById('p-k').value),
+  };
+}
+
+// ── Dibujar tablero ──────────────────────────────────────────────────
+function dibujarTablero(solucion, conflictosIdx) {
+  const n = solucion.length;
+  const wrap = document.getElementById('board-wrap');
+  const board = document.getElementById('board');
+  const placeholder = document.getElementById('board-placeholder');
+
+  const maxSize = Math.min(wrap.offsetWidth - 40, wrap.offsetHeight - 20, 480);
+  const cell = Math.max(20, Math.floor(maxSize / n));
+
+  board.style.gridTemplateColumns = `repeat(${n}, ${cell}px)`;
+  board.innerHTML = '';
+
+  // Detectar conflictos
+  const confl = new Set();
+  for (let i = 0; i < n; i++) {
+    for (let j = i+1; j < n; j++) {
+      if (Math.abs(i - j) === Math.abs(solucion[i] - solucion[j])) {
+        confl.add(i); confl.add(j);
+      }
+    }
+  }
+
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      const div = document.createElement('div');
+      div.className = 'cell';
+      div.style.width  = cell + 'px';
+      div.style.height = cell + 'px';
+      div.style.fontSize = Math.max(10, cell - 10) + 'px';
+
+      const hasQueen = solucion[col] === row;
+      const isConfl  = hasQueen && confl.has(col);
+
+      if (isConfl)     div.classList.add('conflict');
+      else if (hasQueen) div.classList.add('queen');
+      else if ((row + col) % 2 === 0) div.classList.add('light');
+      else                            div.classList.add('dark');
+
+      if (hasQueen) {
+        const span = document.createElement('span');
+        span.className = 'piece';
+        span.textContent = '♛';
+        div.appendChild(span);
+      }
+      board.appendChild(div);
+    }
+  }
+
+  placeholder.style.display = 'none';
+  board.style.display = 'grid';
+}
+
+// ── Dibujar gráfica de evolución ─────────────────────────────────────
+function dibujarGrafica(historial, aptMax) {
+  const canvas = document.getElementById('evo-chart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth;
+  const H = 120;
+  canvas.width  = W * devicePixelRatio;
+  canvas.height = H * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+
+  const pad = { t:10, r:10, b:24, l:40 };
+  const w = W - pad.l - pad.r;
+  const h = H - pad.t - pad.b;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const n = historial.length;
+  if (n < 2) return;
+
+  // Fondo
+  ctx.fillStyle = '#12121f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Línea de óptimo
+  const yOpt = pad.t + h * (1 - aptMax / aptMax);
+  ctx.strokeStyle = '#10b98140';
+  ctx.setLineDash([4, 3]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t);
+  ctx.lineTo(W - pad.r, pad.t);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Curva de aptitud
+  ctx.beginPath();
+  ctx.strokeStyle = '#7c3aed';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < n; i++) {
+    const x = pad.l + (i / (n - 1)) * w;
+    const y = pad.t + h * (1 - historial[i] / aptMax);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Relleno bajo la curva
+  ctx.lineTo(pad.l + w, pad.t + h);
+  ctx.lineTo(pad.l, pad.t + h);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(124,58,237,0.12)';
+  ctx.fill();
+
+  // Eje X labels
+  ctx.fillStyle = '#475569';
+  ctx.font = '10px JetBrains Mono, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('0', pad.l, H - 4);
+  ctx.fillText(n, W - pad.r, H - 4);
+  ctx.fillText('Gen', pad.l + w/2, H - 4);
+
+  // Eje Y labels
+  ctx.textAlign = 'right';
+  ctx.fillText('0', pad.l - 4, pad.t + h + 3);
+  ctx.fillText(aptMax, pad.l - 4, pad.t + 4);
+}
+
+// ── Ejecutar algoritmo ───────────────────────────────────────────────
+async function ejecutar() {
+  if (corriendo) return;
+
+  const params = getParams();
+  const errors = validarParams(params);
+  if (errors.length) { alert('Parámetros inválidos:\n' + errors.join('\n')); return; }
+
+  const apiUrl = document.getElementById('api-url').value.replace(/\/$/, '');
+
+  corriendo = true;
+  abortCtrl  = new AbortController();
+
+  document.getElementById('btn-run').disabled  = true;
+  document.getElementById('btn-stop').disabled = false;
+  document.getElementById('log').innerHTML     = '';
+  document.getElementById('result-card').style.display = 'none';
+  document.getElementById('chart-card').style.display  = 'none';
+  setProgress(5, '⏳ Enviando petición...');
+
+  log(`🚀 N=${params.n} | Pob=${params.tam_poblacion} | Gen=${params.max_generaciones}`, 'info');
+  log(`   Selección: ${params.metodo_seleccion.toUpperCase()} | Mut: ${params.tasa_mutacion.toFixed(2)}`);
+
+  // Animar barra mientras espera
+  let fakePct = 5;
+  const fakeTimer = setInterval(() => {
+    if (fakePct < 85) { fakePct += 1; setProgress(fakePct, '⏳ Ejecutando algoritmo...'); }
+  }, 200);
+
+  try {
+    const resp = await fetch(`${apiUrl}/resolver`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(params),
+      signal:  abortCtrl.signal,
+    });
+
+    clearInterval(fakeTimer);
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      log('❌ Error: ' + (data.detalle ? data.detalle.join(', ') : data.error), 'err');
+      setProgress(0, 'Error');
+      return;
+    }
+
+    mostrarResultado(data, params);
+
+  } catch(e) {
+    clearInterval(fakeTimer);
+    if (e.name === 'AbortError') {
+      log('⏹ Detenido.', 'warn');
+      setProgress(0, 'Detenido');
+    } else {
+      log('❌ No se pudo conectar con la API.', 'err');
+      log(`   URL: ${apiUrl}/resolver`, 'err');
+      log('   Verifica que el servidor Render esté activo.', 'warn');
+      setProgress(0, 'Error de conexión');
+    }
+  } finally {
+    corriendo = false;
+    document.getElementById('btn-run').disabled  = false;
+    document.getElementById('btn-stop').disabled = true;
+  }
+}
+
+// ── Mostrar resultado ────────────────────────────────────────────────
+function mostrarResultado(data, params) {
+  const resuelto = data.resuelto;
+  const color    = resuelto ? 'var(--success)' : 'var(--warn)';
+  const texto    = resuelto ? '✅ RESUELTA' : '⚠ APROX.';
+
+  // Badges
+  document.getElementById('v-estado').textContent    = texto;
+  document.getElementById('v-conflictos').textContent = data.conflictos;
+  document.getElementById('v-aptitud').textContent   = data.aptitud;
+  document.getElementById('v-gen').textContent       = data.iteraciones;
+  document.getElementById('v-tiempo').textContent    = data.tiempo_segundos?.toFixed(3) ?? '—';
+  document.getElementById('v-n').textContent         = params.n;
+  document.getElementById('v-cromo').textContent     = 'Cromosoma: [' + data.solucion.join(', ') + ']';
+
+  const bEstado = document.getElementById('b-estado');
+  bEstado.className = 'badge ' + (resuelto ? 'success' : 'warn');
+
+  document.getElementById('result-card').style.display = 'block';
+
+  // Log
+  log('─'.repeat(38));
+  log(resuelto ? '✅ SOLUCIÓN PERFECTA' : '⚠ Mejor aproximación', resuelto ? 'ok' : 'warn');
+  log(`   Conflictos: ${data.conflictos} | Aptitud: ${data.aptitud}`);
+  log(`   Gen: ${data.iteraciones} | Tiempo: ${data.tiempo_segundos?.toFixed(3)}s`);
+
+  setProgress(100, resuelto ? '✅ Solución encontrada' : '⚠ Terminado', resuelto);
+
+  // Tablero
+  dibujarTablero(data.solucion);
+
+  // Gráfica
+  if (data.historial_aptitud?.length > 1) {
+    document.getElementById('chart-card').style.display = 'block';
+    setTimeout(() => {
+      const aptMax = params.n * (params.n - 1) / 2;
+      dibujarGrafica(data.historial_aptitud, aptMax);
+    }, 50);
+  }
+}
+
+// ── Detener ──────────────────────────────────────────────────────────
+function detener() {
+  if (abortCtrl) abortCtrl.abort();
+}
+
+// ── Validación ───────────────────────────────────────────────────────
+function validarParams(p) {
+  const errs = [];
+  if (p.n < 1 || p.n > 30)               errs.push('N debe estar entre 1 y 30.');
+  if (p.tam_poblacion < 2)               errs.push('Población ≥ 2.');
+  if (p.max_generaciones < 1)            errs.push('Generaciones ≥ 1.');
+  if (p.tasa_mutacion < 0 || p.tasa_mutacion > 1) errs.push('Mutación en [0,1].');
+  return errs;
+}
+
+// ── Mostrar/ocultar k según método ───────────────────────────────────
+document.querySelectorAll('input[name="metodo"]').forEach(r => {
+  r.addEventListener('change', () => {
+    document.getElementById('k-field').style.opacity =
+      r.value === 'torneo' ? '1' : '0.35';
+  });
+});
+</script>
+</body>
+</html>
