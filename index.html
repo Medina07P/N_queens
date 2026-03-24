@@ -130,7 +130,7 @@
       text-align: right;
     }
 
-    /* Radio buttons — 3 opciones */
+    /* Radio buttons */
     .radio-group {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
@@ -179,10 +179,7 @@
       transition: all 0.2s;
       margin-bottom: 8px;
     }
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-    }
+    .btn-primary { background: var(--accent); color: #fff; }
     .btn-primary:hover:not(:disabled) { background: #6d28d9; transform: translateY(-1px); }
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
     .btn-danger {
@@ -196,12 +193,7 @@
     /* Progress */
     .progress-wrap { margin-top: 10px; }
     .progress-label { font-size: 0.75rem; color: var(--text2); margin-bottom: 5px; }
-    .progress-bar {
-      height: 6px;
-      background: var(--border);
-      border-radius: 3px;
-      overflow: hidden;
-    }
+    .progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
     .progress-fill {
       height: 100%;
       background: var(--accent);
@@ -229,6 +221,38 @@
     #log .info  { color: var(--accent2); }
     #log .err   { color: var(--error); }
     #log .dim   { color: var(--text3); }
+
+    /* Live attempt banner */
+    #attempt-banner {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(90deg, rgba(124,58,237,0.2) 0%, rgba(6,182,212,0.1) 100%);
+      border: 1px solid rgba(124,58,237,0.4);
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+    }
+    #attempt-banner.visible { display: flex; }
+    .banner-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse-dot 1s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.4; transform: scale(0.7); }
+    }
+    #banner-text { flex: 1; }
+    #banner-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent2);
+      white-space: nowrap;
+    }
 
     /* Result badges */
     .result-grid {
@@ -260,6 +284,38 @@
     .badge.success .badge-val { color: var(--success); }
     .badge.warn    .badge-val { color: var(--warn); }
 
+    /* Solutions counter pill */
+    #sol-counter {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.3);
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+    }
+    #sol-counter.visible { display: flex; }
+    #sol-counter-icon { font-size: 1.2rem; }
+    #sol-counter-text { flex: 1; color: var(--text2); }
+    #sol-counter-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--success);
+      transition: transform 0.2s;
+    }
+    #sol-counter-num.bump {
+      animation: bump 0.3s ease;
+    }
+    @keyframes bump {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.4); }
+      100% { transform: scale(1); }
+    }
+    #sol-counter-total { font-size: 0.75rem; color: var(--text3); }
+
     /* Board */
     #board-wrap {
       display: flex;
@@ -268,18 +324,32 @@
       min-height: 300px;
       position: relative;
     }
+    /* Flash overlay for found/not-found */
+    #board-flash {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 2;
+    }
+    #board-flash.flash-ok    { background: rgba(16,185,129,0.25); }
+    #board-flash.flash-miss  { background: rgba(239,68,68,0.15); }
+
     #board {
       display: grid;
       border: 2px solid var(--border);
       border-radius: 6px;
       overflow: hidden;
+      transition: opacity 0.15s;
     }
     .cell {
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 1.2rem;
-      transition: background 0.2s;
+      transition: background 0.15s;
     }
     .cell.light    { background: var(--light-sq); }
     .cell.dark     { background: var(--dark-sq); }
@@ -294,6 +364,38 @@
       font-size: 0.85rem;
       line-height: 2;
     }
+
+    /* Attempt label on board */
+    #board-attempt-label {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      background: rgba(10,10,20,0.85);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 8px;
+      color: var(--accent2);
+      display: none;
+      z-index: 3;
+    }
+    #board-attempt-label.visible { display: block; }
+    #board-result-label {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 20px;
+      padding: 4px 12px;
+      display: none;
+      z-index: 3;
+      white-space: nowrap;
+    }
+    #board-result-label.ok   { background: rgba(16,185,129,0.9); color: #fff; display: block; }
+    #board-result-label.miss { background: rgba(239,68,68,0.8);  color: #fff; display: block; }
 
     /* Chart */
     #chart-wrap { margin-top: 4px; }
@@ -335,6 +437,100 @@
     #k-field { transition: opacity 0.2s; }
     #k-field.dimmed { opacity: 0.35; pointer-events: none; }
 
+    /* ── Solutions Gallery ── */
+    #gallery-card {
+      display: none;
+    }
+    #gallery-card.visible { display: block; }
+
+    .gallery-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .gallery-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--success);
+    }
+    .gallery-summary {
+      font-size: 0.75rem;
+      color: var(--text3);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .gallery-item {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .gallery-item:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .gallery-item.selected {
+      border-color: var(--success);
+      background: rgba(16,185,129,0.08);
+    }
+    .gallery-item-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .gallery-item-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--accent2);
+    }
+    .gallery-item-badge {
+      font-size: 0.65rem;
+      padding: 2px 6px;
+      border-radius: 10px;
+      background: rgba(16,185,129,0.2);
+      color: var(--success);
+      font-weight: 600;
+    }
+    .gallery-mini-board {
+      width: 100%;
+      aspect-ratio: 1;
+      display: block;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .gallery-item-footer {
+      margin-top: 6px;
+      font-size: 0.65rem;
+      color: var(--text3);
+      font-family: 'JetBrains Mono', monospace;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    /* Empty gallery state */
+    .gallery-empty {
+      text-align: center;
+      padding: 32px;
+      color: var(--text3);
+      font-size: 0.85rem;
+    }
+    .gallery-empty .big { font-size: 2rem; margin-bottom: 8px; }
+
     /* Responsive */
     @media (max-width: 800px) {
       main { grid-template-columns: 1fr; }
@@ -361,7 +557,8 @@
       <div class="card-title">🔗 Configuración API</div>
       <div class="api-bar">
         <label>URL</label>
-        <input type="text" id="api-url" value="https://n-queens-yd72.onrender.com" placeholder="https://tu-api.onrender.com">
+        <input type="text" id="api-url" value="https://n-queens-yd72.onrender.com"
+               placeholder="https://tu-api.onrender.com">
       </div>
     </div>
 
@@ -369,7 +566,6 @@
     <div class="card" style="margin-bottom:16px">
       <div class="card-title">⚙️ Parámetros</div>
 
-      <!-- N y Número de reinas — lado a lado, igual que interface.py -->
       <div class="field-row">
         <div>
           <label>Tamaño tablero (N×N)</label>
@@ -386,9 +582,24 @@
         <input type="number" id="p-pob" value="100" min="2" max="1000">
       </div>
       <div class="field">
-        <label>Máx. generaciones</label>
+        <label>Máx. generaciones por intento</label>
         <input type="number" id="p-gen" value="500" min="1" max="10000">
       </div>
+
+      <div class="field">
+        <label>Número de intentos (corridas del AG)</label>
+        <input type="number" id="p-intentos" value="5" min="1" max="100">
+      </div>
+
+      <div class="field">
+        <label>Delay entre intentos (ms)</label>
+        <div class="range-row">
+          <input type="range" id="p-delay" min="0" max="2000" step="50" value="400"
+                 oninput="document.getElementById('delay-val').textContent=this.value">
+          <span class="range-val" id="delay-val">400</span>
+        </div>
+      </div>
+
       <div class="field">
         <label>Tasa de mutación</label>
         <div class="range-row">
@@ -406,7 +617,6 @@
         </div>
       </div>
 
-      <!-- Método de selección — 3 opciones igual que interface.py -->
       <div class="field">
         <label>Método de selección</label>
         <div class="radio-group">
@@ -414,7 +624,7 @@
             <input type="radio" name="metodo" value="torneo" checked onchange="toggleK()">
             <span class="icon">🏆</span>
             <span>Torneo</span>
-            <span class="desc">k participantes, gana el mejor</span>
+            <span class="desc">k participantes</span>
           </label>
           <label class="radio-opt">
             <input type="radio" name="metodo" value="ruleta" onchange="toggleK()">
@@ -426,7 +636,7 @@
             <input type="radio" name="metodo" value="aptitud" onchange="toggleK()">
             <span class="icon">📊</span>
             <span>Aptitud</span>
-            <span class="desc">Rango ordinal, evita superindividuo</span>
+            <span class="desc">Rango ordinal</span>
           </label>
         </div>
       </div>
@@ -440,7 +650,7 @@
     <!-- Botones + progreso + log -->
     <div class="card">
       <div class="card-title">▶ Ejecución</div>
-      <button class="btn btn-primary" id="btn-run" onclick="ejecutar()">▶  Ejecutar Algoritmo</button>
+      <button class="btn btn-primary" id="btn-run"  onclick="ejecutar()">▶  Ejecutar Algoritmo</button>
       <button class="btn btn-danger"  id="btn-stop" onclick="detener()" disabled>⏹  Detener</button>
 
       <div class="progress-wrap">
@@ -458,9 +668,26 @@
   <!-- ── Panel derecho ── -->
   <div class="right-col">
 
-    <!-- Resultado numérico -->
+    <!-- Live attempt banner -->
+    <div id="attempt-banner">
+      <div class="banner-dot"></div>
+      <span id="banner-text">Ejecutando intento…</span>
+      <span id="banner-count">—</span>
+    </div>
+
+    <!-- Solutions counter -->
+    <div id="sol-counter">
+      <span id="sol-counter-icon">✅</span>
+      <span id="sol-counter-text">Soluciones válidas encontradas</span>
+      <div>
+        <span id="sol-counter-num">0</span>
+        <span id="sol-counter-total"> / 0</span>
+      </div>
+    </div>
+
+    <!-- Resultado del mejor intento -->
     <div class="card" id="result-card" style="display:none">
-      <div class="card-title">✅ Resultado</div>
+      <div class="card-title">🏆 Mejor resultado global</div>
       <div class="result-grid">
         <div class="badge" id="b-estado">
           <span class="badge-val" id="v-estado">—</span>
@@ -480,20 +707,24 @@
         </div>
         <div class="badge">
           <span class="badge-val" id="v-tiempo">—</span>
-          <span class="badge-lbl">Tiempo (s)</span>
+          <span class="badge-lbl">Tiempo total (s)</span>
         </div>
         <div class="badge">
-          <span class="badge-val" id="v-n">—</span>
-          <span class="badge-lbl">N reinas</span>
+          <span class="badge-val" id="v-intento">—</span>
+          <span class="badge-lbl">Mejor intento</span>
         </div>
       </div>
-      <div style="font-size:0.75rem;color:var(--text3);font-family:'JetBrains Mono',monospace" id="v-cromo"></div>
+      <div style="font-size:0.75rem;color:var(--text3);font-family:'JetBrains Mono',monospace"
+           id="v-cromo"></div>
     </div>
 
     <!-- Tablero -->
     <div class="card">
-      <div class="card-title">♟ Tablero de solución</div>
+      <div class="card-title">♟ Tablero — intento actual</div>
       <div id="board-wrap">
+        <div id="board-flash"></div>
+        <div id="board-attempt-label"></div>
+        <div id="board-result-label"></div>
         <div id="board-placeholder">
           <div style="font-size:2.5rem;margin-bottom:8px">♛</div>
           Ejecuta el algoritmo para ver la solución
@@ -502,37 +733,57 @@
       </div>
     </div>
 
-    <!-- Gráfica de evolución -->
+    <!-- Gráfica de evolución del último intento -->
     <div class="card" id="chart-card" style="display:none">
-      <div class="card-title">📈 Evolución de la aptitud por generación</div>
+      <div class="card-title">📈 Evolución de aptitud — último intento</div>
       <div id="chart-wrap">
         <canvas id="evo-chart"></canvas>
       </div>
     </div>
+
+    <!-- Galería de soluciones válidas -->
+    <div class="card" id="gallery-card">
+      <div class="gallery-header">
+        <span class="gallery-title">🎯 Galería de soluciones válidas</span>
+        <span class="gallery-summary" id="gallery-summary">— / — intentos</span>
+      </div>
+      <div id="gallery-content">
+        <div class="gallery-empty">
+          <div class="big">♛</div>
+          Las soluciones válidas encontradas aparecerán aquí.<br>
+          Haz clic en una para verla en el tablero.
+        </div>
+      </div>
+    </div>
+
   </div>
 </main>
 
 <script>
 // ── Estado global ────────────────────────────────────────────────────
-let abortCtrl = null;
-let corriendo = false;
+let abortado        = false;
+let corriendo       = false;
+let solucionesValidas = [];    // acumula todas las soluciones con conflictos==0
+let totalIntentos   = 0;
+let intentosHechos  = 0;
+let mejorGlobal     = null;
+let mejorAptGlobal  = -1;
+let tiempoTotalMs   = 0;
 
-// ── Sincronizar num_reinas ≤ N (igual que interface.py v2.0) ────────
+// ── Sync reinas ──────────────────────────────────────────────────────
 function syncReinas() {
   const n = parseInt(document.getElementById('p-n').value) || 8;
-  const reinasEl = document.getElementById('p-reinas');
-  reinasEl.max = n;
-  const r = parseInt(reinasEl.value) || n;
-  if (r > n) reinasEl.value = n;
+  const el = document.getElementById('p-reinas');
+  el.max = n;
+  if (parseInt(el.value) > n) el.value = n;
 }
 
-// ── Mostrar/ocultar k según método ──────────────────────────────────
 function toggleK() {
-  const metodo = document.querySelector('input[name="metodo"]:checked').value;
-  document.getElementById('k-field').classList.toggle('dimmed', metodo !== 'torneo');
+  const m = document.querySelector('input[name="metodo"]:checked').value;
+  document.getElementById('k-field').classList.toggle('dimmed', m !== 'torneo');
 }
 
-// ── Utilidades de Log ───────────────────────────────────────────────
+// ── Log ──────────────────────────────────────────────────────────────
 function log(msg, cls = '') {
   const el = document.getElementById('log');
   const line = document.createElement('div');
@@ -541,11 +792,7 @@ function log(msg, cls = '') {
   el.appendChild(line);
   el.scrollTop = el.scrollHeight;
 }
-
-function clearLog() {
-  document.getElementById('log').innerHTML = '';
-}
-
+function clearLog() { document.getElementById('log').innerHTML = ''; }
 function setProgress(pct, label, done = false) {
   const fill = document.getElementById('prog-fill');
   fill.style.width = pct + '%';
@@ -553,7 +800,7 @@ function setProgress(pct, label, done = false) {
   document.getElementById('prog-label').textContent = label;
 }
 
-// ── Leer parámetros del formulario ───────────────────────────────────
+// ── Leer parámetros ───────────────────────────────────────────────────
 function getParams() {
   const n = parseInt(document.getElementById('p-n').value);
   return {
@@ -565,176 +812,370 @@ function getParams() {
     elite_ratio:      parseFloat(document.getElementById('p-elite').value),
     metodo_seleccion: document.querySelector('input[name="metodo"]:checked').value,
     k_torneo:         parseInt(document.getElementById('p-k').value),
+    num_intentos:     1,   // siempre 1 por llamada — el loop lo maneja el frontend
   };
 }
 
-// ── Validación ───────────────────────────────────────────────────────
-function validarParams(p) {
+function validarParams(p, intentos) {
   const errs = [];
-  if (!p.n || p.n < 1 || p.n > 30)                        errs.push('N debe estar entre 1 y 30.');
-  if (!p.num_reinas || p.num_reinas < 1)                   errs.push('Número de reinas ≥ 1.');
-  if (p.num_reinas > p.n)                                  errs.push(`Reinas (${p.num_reinas}) no puede superar N (${p.n}).`);
-  if (p.tam_poblacion < 2)                                 errs.push('Población ≥ 2.');
-  if (p.max_generaciones < 1)                              errs.push('Generaciones ≥ 1.');
-  if (p.tasa_mutacion < 0 || p.tasa_mutacion > 1)          errs.push('Mutación en [0, 1].');
-  if (p.elite_ratio < 0 || p.elite_ratio > 0.5)            errs.push('Élite en [0, 0.5].');
+  if (!p.n || p.n < 1 || p.n > 30)       errs.push('N debe estar entre 1 y 30.');
+  if (!p.num_reinas || p.num_reinas < 1)   errs.push('Número de reinas ≥ 1.');
+  if (p.num_reinas > p.n)                  errs.push(`Reinas (${p.num_reinas}) > N (${p.n}).`);
+  if (p.tam_poblacion < 2)                 errs.push('Población ≥ 2.');
+  if (p.max_generaciones < 1)              errs.push('Generaciones ≥ 1.');
+  if (intentos < 1 || intentos > 100)      errs.push('Intentos: 1-100.');
+  if (p.tasa_mutacion < 0 || p.tasa_mutacion > 1) errs.push('Mutación en [0,1].');
+  if (p.elite_ratio < 0 || p.elite_ratio > 0.5)   errs.push('Élite en [0,0.5].');
   return errs;
 }
 
-// ── Ejecutar algoritmo ───────────────────────────────────────────────
+// ── Utilidades de animación ───────────────────────────────────────────
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function flashBoard(ok) {
+  const el = document.getElementById('board-flash');
+  el.className = ok ? 'flash-ok' : 'flash-miss';
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; el.className = ''; }, 400);
+}
+
+function setBoardLabels(intentoIdx, total, resuelto) {
+  const lbl = document.getElementById('board-attempt-label');
+  lbl.textContent = `Intento ${intentoIdx} / ${total}`;
+  lbl.classList.add('visible');
+
+  const res = document.getElementById('board-result-label');
+  res.className = resuelto ? 'ok' : 'miss';
+  res.textContent = resuelto ? '✅ SOLUCIÓN VÁLIDA' : '⚠ Sin solución perfecta';
+}
+
+// ── Counter de soluciones ────────────────────────────────────────────
+function updateCounter(valid, total) {
+  const counter = document.getElementById('sol-counter');
+  counter.classList.add('visible');
+  document.getElementById('sol-counter-total').textContent = ` / ${total}`;
+  const numEl = document.getElementById('sol-counter-num');
+  numEl.textContent = valid;
+  numEl.classList.remove('bump');
+  void numEl.offsetWidth; // reflow
+  numEl.classList.add('bump');
+}
+
+// ── Banner de intento activo ──────────────────────────────────────────
+function setBanner(visible, intentoIdx, total) {
+  const banner = document.getElementById('attempt-banner');
+  if (!visible) { banner.classList.remove('visible'); return; }
+  banner.classList.add('visible');
+  document.getElementById('banner-text').textContent = `Ejecutando intento ${intentoIdx}…`;
+  document.getElementById('banner-count').textContent = `${intentoIdx} / ${total}`;
+}
+
+// ── Ejecutar ──────────────────────────────────────────────────────────
 async function ejecutar() {
   if (corriendo) return;
 
-  const params = getParams();
-  const errors = validarParams(params);
+  const params   = getParams();
+  const intentos = parseInt(document.getElementById('p-intentos').value) || 1;
+  const delayMs  = parseInt(document.getElementById('p-delay').value) || 0;
+  const apiUrl   = document.getElementById('api-url').value.replace(/\/$/, '');
+
+  const errors = validarParams(params, intentos);
   if (errors.length) { alert('Parámetros inválidos:\n' + errors.join('\n')); return; }
 
-  const apiUrl = document.getElementById('api-url').value.replace(/\/$/, '');
-
-  corriendo = true;
-  abortCtrl  = new AbortController();
+  // Reset state
+  corriendo         = true;
+  abortado          = false;
+  solucionesValidas = [];
+  totalIntentos     = intentos;
+  intentosHechos    = 0;
+  mejorGlobal       = null;
+  mejorAptGlobal    = -1;
+  tiempoTotalMs     = 0;
 
   document.getElementById('btn-run').disabled  = true;
   document.getElementById('btn-stop').disabled = false;
   document.getElementById('result-card').style.display = 'none';
   document.getElementById('chart-card').style.display  = 'none';
-  clearLog();
-  setProgress(5, '⏳ Enviando petición...');
+  document.getElementById('board-result-label').className = '';
 
-  log(`🚀 N=${params.n} | Reinas=${params.num_reinas} | Pob=${params.tam_poblacion} | Gen=${params.max_generaciones}`, 'info');
+  clearLog();
+  resetGallery();
+  setProgress(0, '⏳ Iniciando…');
+  updateCounter(0, intentos);
+
+  log(`🚀 N=${params.n} | Reinas=${params.num_reinas} | Pob=${params.tam_poblacion} | Gen=${params.max_generaciones} | Intentos=${intentos}`, 'info');
   log(`   Mutación=${params.tasa_mutacion.toFixed(2)} | Método=${params.metodo_seleccion.toUpperCase()} | Élite=${params.elite_ratio.toFixed(2)}`);
   log('─'.repeat(44), 'dim');
 
-  // Animar barra mientras espera
-  let fakePct = 5;
-  const fakeTimer = setInterval(() => {
-    if (fakePct < 85) { fakePct += 1; setProgress(fakePct, '⏳ Ejecutando algoritmo...'); }
-  }, 200);
+  const tGlobal = performance.now();
 
-  try {
-    const resp = await fetch(`${apiUrl}/resolver`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify(params),
-      signal:  abortCtrl.signal,
-    });
+  for (let i = 1; i <= intentos; i++) {
+    if (abortado) break;
 
-    clearInterval(fakeTimer);
-    const data = await resp.json();
+    setBanner(true, i, intentos);
+    setProgress(Math.round(((i - 1) / intentos) * 100), `⏳ Intento ${i} / ${intentos}…`);
 
-    if (!resp.ok) {
-      const detalle = data.detalle ? data.detalle.join('\n   ') : (data.error || 'Error desconocido');
-      log('❌ Error del servidor:\n   ' + detalle, 'err');
-      setProgress(0, 'Error');
-      return;
-    }
+    let data = null;
+    try {
+      const resp = await fetch(`${apiUrl}/resolver`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify(params),
+      });
+      data = await resp.json();
 
-    mostrarResultado(data, params);
-
-  } catch(e) {
-    clearInterval(fakeTimer);
-    if (e.name === 'AbortError') {
-      log('⏹ Detenido por el usuario.', 'warn');
-      setProgress(0, 'Detenido');
-    } else {
-      log('❌ No se pudo conectar con la API.', 'err');
+      if (!resp.ok) {
+        const det = data.detalle
+          ? (Array.isArray(data.detalle) ? data.detalle.join(' | ') : data.detalle)
+          : (data.error || 'Error desconocido');
+        log(`❌ Intento ${i}: error del servidor — ${det}`, 'err');
+        continue;
+      }
+    } catch (e) {
+      log(`❌ Intento ${i}: no se pudo conectar con la API.`, 'err');
       log(`   URL: ${apiUrl}/resolver`, 'err');
-      log('   Verifica que el servidor en Render esté activo.', 'warn');
       setProgress(0, 'Error de conexión');
+      break;
     }
-  } finally {
-    corriendo = false;
-    document.getElementById('btn-run').disabled  = false;
-    document.getElementById('btn-stop').disabled = true;
+
+    intentosHechos++;
+    tiempoTotalMs += (data.tiempo_segundos || 0) * 1000;
+
+    // Dibujar tablero con animación
+    dibujarTablero(data.solucion, params.n);
+    setBoardLabels(i, intentos, data.resuelto);
+    flashBoard(data.resuelto);
+
+    // Actualizar mejor global
+    if (data.aptitud > mejorAptGlobal) {
+      mejorAptGlobal = data.aptitud;
+      mejorGlobal    = { ...data, intentoNum: i };
+    }
+
+    // Registrar solución válida
+    if (data.resuelto) {
+      solucionesValidas.push({ ...data, intentoNum: i });
+      updateCounter(solucionesValidas.length, intentos);
+      agregarAGaleria(data, i, params.n);
+      log(`✅ Intento ${i}: SOLUCIÓN PERFECTA | Gen ${data.iteraciones} | ${data.tiempo_segundos?.toFixed(3)}s`, 'ok');
+    } else {
+      log(`⚠ Intento ${i}: conflictos=${data.conflictos} | apt=${data.aptitud} | gen=${data.iteraciones}`, 'warn');
+    }
+
+    // Mostrar gráfica del último intento
+    if (data.historial_aptitud?.length > 1) {
+      document.getElementById('chart-card').style.display = 'block';
+      const aptMax = params.num_reinas * (params.num_reinas - 1) / 2;
+      setTimeout(() => dibujarGrafica(data.historial_aptitud, aptMax), 30);
+    }
+
+    // Delay de animación entre intentos (excepto el último)
+    if (i < intentos && !abortado && delayMs > 0) {
+      await sleep(delayMs);
+    }
   }
+
+  // ── Fin de todos los intentos ──
+  setBanner(false);
+  const tiempoTotal = ((performance.now() - tGlobal) / 1000).toFixed(3);
+
+  if (mejorGlobal) {
+    mostrarMejorGlobal(mejorGlobal, intentos, tiempoTotal);
+  }
+
+  const pct = abortado ? 50 : 100;
+  const lbl = abortado
+    ? '⏹ Detenido'
+    : (solucionesValidas.length > 0
+        ? `✅ ${solucionesValidas.length} solución(es) válida(s) de ${intentosHechos} intentos`
+        : `⚠ 0 soluciones válidas en ${intentosHechos} intentos`);
+  setProgress(pct, lbl, solucionesValidas.length > 0 && !abortado);
+
+  log('─'.repeat(44), 'dim');
+  log(`🏁 Fin: ${solucionesValidas.length} válidas / ${intentosHechos} intentos | ${tiempoTotal}s`,
+      solucionesValidas.length > 0 ? 'ok' : 'warn');
+
+  // Si hay soluciones, mostrar la primera en el tablero
+  if (solucionesValidas.length > 0) {
+    dibujarTablero(solucionesValidas[0].solucion, params.n);
+    setBoardLabels(solucionesValidas[0].intentoNum, intentos, true);
+    destacarGaleriaItem(0);
+  }
+
+  corriendo = false;
+  document.getElementById('btn-run').disabled  = false;
+  document.getElementById('btn-stop').disabled = true;
 }
 
-// ── Detener ──────────────────────────────────────────────────────────
+// ── Detener ───────────────────────────────────────────────────────────
 function detener() {
-  if (abortCtrl) abortCtrl.abort();
+  abortado = true;
+  corriendo = false;
+  document.getElementById('btn-run').disabled  = false;
+  document.getElementById('btn-stop').disabled = true;
+  setBanner(false);
+  log('⏹ Detenido por el usuario.', 'warn');
+  setProgress(0, 'Detenido');
 }
 
-// ── Mostrar resultado ────────────────────────────────────────────────
-function mostrarResultado(data, params) {
+// ── Mostrar mejor resultado global ────────────────────────────────────
+function mostrarMejorGlobal(data, numIntentos, tiempoTotal) {
   const resuelto = data.resuelto;
-  const texto    = resuelto ? '✅ RESUELTA' : '⚠ APROX.';
-
-  document.getElementById('v-estado').textContent     = texto;
-  document.getElementById('v-conflictos').textContent  = data.conflictos;
+  document.getElementById('v-estado').textContent     = resuelto ? '✅ RESUELTA' : '⚠ APROX.';
+  document.getElementById('v-conflictos').textContent = data.conflictos;
   document.getElementById('v-aptitud').textContent    = data.aptitud;
   document.getElementById('v-gen').textContent        = data.iteraciones;
-  document.getElementById('v-tiempo').textContent     = data.tiempo_segundos?.toFixed(3) ?? '—';
-  document.getElementById('v-n').textContent          = params.num_reinas ?? params.n;
+  document.getElementById('v-tiempo').textContent     = tiempoTotal;
+  document.getElementById('v-intento').textContent    = `${data.intentoNum}/${numIntentos}`;
   document.getElementById('v-cromo').textContent      = 'Cromosoma: [' + data.solucion.join(', ') + ']';
 
   const bEstado = document.getElementById('b-estado');
   bEstado.className = 'badge ' + (resuelto ? 'success' : 'warn');
   document.getElementById('result-card').style.display = 'block';
+}
 
-  // Log
-  log('─'.repeat(44), 'dim');
-  log(resuelto ? '✅ SOLUCIÓN PERFECTA' : '⚠  Mejor aproximación encontrada', resuelto ? 'ok' : 'warn');
-  log(`   Aptitud: ${data.aptitud}  |  Conflictos: ${data.conflictos}`);
-  log(`   Gen: ${data.iteraciones}  |  Tiempo: ${data.tiempo_segundos?.toFixed(3)}s`);
-  log(`   Cromosoma: [${data.solucion.join(', ')}]`, 'info');
+// ── Galería ───────────────────────────────────────────────────────────
+function resetGallery() {
+  document.getElementById('gallery-content').innerHTML = `
+    <div class="gallery-empty">
+      <div class="big">♛</div>
+      Las soluciones válidas encontradas aparecerán aquí.<br>
+      Haz clic en una para verla en el tablero.
+    </div>`;
+  document.getElementById('gallery-summary').textContent = '— / — intentos';
+  document.getElementById('gallery-card').classList.remove('visible');
+}
 
-  setProgress(100, resuelto ? '✅ Solución encontrada' : '⚠ Terminado', resuelto);
+function agregarAGaleria(data, intentoNum, n) {
+  // Quitar placeholder si existe
+  const content = document.getElementById('gallery-content');
+  const empty = content.querySelector('.gallery-empty');
+  if (empty) {
+    content.innerHTML = '<div class="gallery-grid" id="gallery-grid"></div>';
+  }
+  const grid = document.getElementById('gallery-grid');
 
-  // Tablero
-  dibujarTablero(data.solucion, params.n ?? data.solucion.length);
+  const idx = solucionesValidas.length - 1; // índice en el array
+  const item = document.createElement('div');
+  item.className = 'gallery-item';
+  item.id = `gitem-${idx}`;
+  item.onclick = () => verSolucionGaleria(idx, n);
 
-  // Gráfica
-  if (data.historial_aptitud?.length > 1) {
-    document.getElementById('chart-card').style.display = 'block';
-    const aptMax = (params.num_reinas ?? params.n) * ((params.num_reinas ?? params.n) - 1) / 2;
-    setTimeout(() => dibujarGrafica(data.historial_aptitud, aptMax), 50);
+  // Mini canvas del tablero
+  const canvas = document.createElement('canvas');
+  canvas.className = 'gallery-mini-board';
+  canvas.width  = 140;
+  canvas.height = 140;
+  dibujarMiniBoard(canvas, data.solucion, n);
+
+  item.innerHTML = `
+    <div class="gallery-item-header">
+      <span class="gallery-item-id">Intento #${intentoNum}</span>
+      <span class="gallery-item-badge">✅ Válida</span>
+    </div>
+  `;
+  item.appendChild(canvas);
+  item.innerHTML += `
+    <div class="gallery-item-footer">Gen: ${data.iteraciones} · ${data.tiempo_segundos?.toFixed(3)}s</div>
+  `;
+
+  grid.appendChild(item);
+
+  // Actualizar summary
+  document.getElementById('gallery-summary').textContent =
+    `${solucionesValidas.length} / ${totalIntentos} intentos`;
+  document.getElementById('gallery-card').classList.add('visible');
+}
+
+function destacarGaleriaItem(idx) {
+  document.querySelectorAll('.gallery-item').forEach(el => el.classList.remove('selected'));
+  const el = document.getElementById(`gitem-${idx}`);
+  if (el) el.classList.add('selected');
+}
+
+function verSolucionGaleria(idx, n) {
+  const sol = solucionesValidas[idx];
+  if (!sol) return;
+  destacarGaleriaItem(idx);
+  dibujarTablero(sol.solucion, n || sol.solucion.length);
+  setBoardLabels(sol.intentoNum, totalIntentos, true);
+  flashBoard(true);
+  log(`👁 Mostrando solución del intento ${sol.intentoNum}: [${sol.solucion.join(', ')}]`, 'info');
+}
+
+// ── Dibujar mini tablero en canvas ────────────────────────────────────
+function dibujarMiniBoard(canvas, solucion, n) {
+  const ctx  = canvas.getContext('2d');
+  const size = canvas.width;
+  const cell = size / n;
+  const nr   = solucion.length;
+
+  const confl = new Set();
+  for (let i = 0; i < nr; i++)
+    for (let j = i+1; j < nr; j++)
+      if (solucion[i] === solucion[j] || Math.abs(i-j) === Math.abs(solucion[i]-solucion[j])) {
+        confl.add(i); confl.add(j);
+      }
+
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      const hasQ = col < nr && solucion[col] === row;
+      const isC  = hasQ && confl.has(col);
+      ctx.fillStyle = isC
+        ? '#ef4444'
+        : hasQ ? '#7c3aed'
+        : (row+col)%2===0 ? '#e2e8f0' : '#334155';
+      ctx.fillRect(col*cell, row*cell, cell, cell);
+      if (hasQ) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = `${Math.max(6, cell*0.6)}px serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('♛', col*cell + cell/2, row*cell + cell/2);
+      }
+    }
   }
 }
 
-// ── Dibujar tablero ──────────────────────────────────────────────────
+// ── Dibujar tablero principal ─────────────────────────────────────────
 function dibujarTablero(solucion, n) {
   const wrap        = document.getElementById('board-wrap');
   const board       = document.getElementById('board');
   const placeholder = document.getElementById('board-placeholder');
 
-  const nr = solucion.length;
+  const nr      = solucion.length;
   const maxSize = Math.min(wrap.offsetWidth - 20, 500);
-  const cell = Math.max(18, Math.floor(maxSize / n));
+  const cell    = Math.max(18, Math.floor(maxSize / n));
 
   board.style.gridTemplateColumns = `repeat(${n}, ${cell}px)`;
   board.innerHTML = '';
 
-  // Detectar columnas en conflicto (igual que interface.py v2.0)
   const confl = new Set();
-  for (let i = 0; i < nr; i++) {
-    for (let j = i + 1; j < nr; j++) {
-      if (solucion[i] === solucion[j] ||
-          Math.abs(i - j) === Math.abs(solucion[i] - solucion[j])) {
-        confl.add(i);
-        confl.add(j);
+  for (let i = 0; i < nr; i++)
+    for (let j = i+1; j < nr; j++)
+      if (solucion[i] === solucion[j] || Math.abs(i-j) === Math.abs(solucion[i]-solucion[j])) {
+        confl.add(i); confl.add(j);
       }
-    }
-  }
 
   for (let row = 0; row < n; row++) {
     for (let col = 0; col < n; col++) {
-      const div = document.createElement('div');
-      div.className = 'cell';
-      div.style.width  = cell + 'px';
-      div.style.height = cell + 'px';
+      const div  = document.createElement('div');
+      div.className  = 'cell';
+      div.style.width    = cell + 'px';
+      div.style.height   = cell + 'px';
       div.style.fontSize = Math.max(10, cell - 10) + 'px';
 
-      const hasQueen = col < nr && solucion[col] === row;
-      const isConfl  = hasQueen && confl.has(col);
+      const hasQ = col < nr && solucion[col] === row;
+      const isC  = hasQ && confl.has(col);
 
-      if (isConfl)       div.classList.add('conflict');
-      else if (hasQueen) div.classList.add('queen');
-      else if ((row + col) % 2 === 0) div.classList.add('light');
-      else               div.classList.add('dark');
+      if (isC)                  div.classList.add('conflict');
+      else if (hasQ)            div.classList.add('queen');
+      else if ((row+col)%2===0) div.classList.add('light');
+      else                      div.classList.add('dark');
 
-      if (hasQueen) {
+      if (hasQ) {
         const span = document.createElement('span');
-        span.className = 'piece';
+        span.className   = 'piece';
         span.textContent = '♛';
         div.appendChild(span);
       }
@@ -746,7 +1187,7 @@ function dibujarTablero(solucion, n) {
   board.style.display = 'grid';
 }
 
-// ── Dibujar gráfica de evolución ─────────────────────────────────────
+// ── Gráfica de evolución (intento actual) ────────────────────────────
 function dibujarGrafica(historial, aptMax) {
   const canvas = document.getElementById('evo-chart');
   const ctx    = canvas.getContext('2d');
@@ -756,19 +1197,19 @@ function dibujarGrafica(historial, aptMax) {
   canvas.height = H * devicePixelRatio;
   ctx.scale(devicePixelRatio, devicePixelRatio);
 
-  const pad = { t: 10, r: 14, b: 24, l: 40 };
-  const w = W - pad.l - pad.r;
-  const h = H - pad.t - pad.b;
-  const n = historial.length;
+  const pad = { t:10, r:14, b:24, l:40 };
+  const w   = W - pad.l - pad.r;
+  const h   = H - pad.t - pad.b;
+  const n   = historial.length;
   if (n < 2 || aptMax <= 0) return;
 
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#12121f';
   ctx.fillRect(0, 0, W, H);
 
-  // Línea de óptimo
+  // Línea óptimo
   ctx.strokeStyle = 'rgba(16,185,129,0.4)';
-  ctx.setLineDash([4, 3]);
+  ctx.setLineDash([4,3]);
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(pad.l, pad.t);
@@ -776,45 +1217,44 @@ function dibujarGrafica(historial, aptMax) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Área bajo la curva
+  // Área
   ctx.beginPath();
   for (let i = 0; i < n; i++) {
-    const x = pad.l + (i / (n - 1)) * w;
-    const y = pad.t + h * (1 - historial[i] / aptMax);
-    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    const x = pad.l + (i/(n-1))*w;
+    const y = pad.t + h*(1 - historial[i]/aptMax);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
   }
-  ctx.lineTo(pad.l + w, pad.t + h);
-  ctx.lineTo(pad.l, pad.t + h);
+  ctx.lineTo(pad.l+w, pad.t+h);
+  ctx.lineTo(pad.l,   pad.t+h);
   ctx.closePath();
   ctx.fillStyle = 'rgba(124,58,237,0.12)';
   ctx.fill();
 
-  // Línea de la curva
+  // Línea
   ctx.beginPath();
   ctx.strokeStyle = '#7c3aed';
   ctx.lineWidth   = 1.8;
   for (let i = 0; i < n; i++) {
-    const x = pad.l + (i / (n - 1)) * w;
-    const y = pad.t + h * (1 - historial[i] / aptMax);
-    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    const x = pad.l + (i/(n-1))*w;
+    const y = pad.t + h*(1 - historial[i]/aptMax);
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
   }
   ctx.stroke();
 
-  // Etiquetas ejes
-  ctx.fillStyle  = '#475569';
-  ctx.font       = '10px JetBrains Mono, monospace';
-  ctx.textAlign  = 'right';
-  ctx.fillText('0',      pad.l - 4, pad.t + h + 3);
-  ctx.fillText(aptMax,   pad.l - 4, pad.t + 4);
+  // Labels
+  ctx.fillStyle = '#475569';
+  ctx.font      = '10px JetBrains Mono, monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('0',    pad.l-4, pad.t+h+3);
+  ctx.fillText(aptMax, pad.l-4, pad.t+4);
   ctx.textAlign = 'center';
-  ctx.fillText('0',      pad.l,     H - 4);
-  ctx.fillText(n,        W - pad.r, H - 4);
-  ctx.fillText('Generación', pad.l + w / 2, H - 4);
+  ctx.fillText('0',     pad.l,     H-4);
+  ctx.fillText(n,       W-pad.r,   H-4);
+  ctx.fillText('Generación (intento actual)', pad.l+w/2, H-4);
 
-  // Label óptimo
-  ctx.fillStyle  = 'rgba(16,185,129,0.7)';
-  ctx.textAlign  = 'right';
-  ctx.fillText(`Óptimo (${aptMax})`, W - pad.r, pad.t - 1);
+  ctx.fillStyle = 'rgba(16,185,129,0.7)';
+  ctx.textAlign = 'right';
+  ctx.fillText(`Óptimo (${aptMax})`, W-pad.r, pad.t-1);
 }
 </script>
 </body>

@@ -1,7 +1,7 @@
 """
 ╔══════════════════════════════════════════════════════════════════════╗
 ║         N-REINAS · ALGORITMO GENÉTICO — API FLASK                   ║
-║         server.py  ·  versión 2.0                                   ║
+║         server.py  ·  versión 2.1                                   ║
 ╚══════════════════════════════════════════════════════════════════════╝
 
 Endpoints:
@@ -30,14 +30,15 @@ def validar(datos: dict):
     Valida y extrae todos los parámetros del cuerpo JSON.
 
     Reglas:
-      n                : int  [1, 30]
-      num_reinas       : int  [1, n]       default = n
-      tam_poblacion    : int  [2, 1000]    default = 100
-      max_generaciones : int  [1, 10000]   default = 500
-      tasa_mutacion    : float [0, 1]      default = 0.1
-      metodo_seleccion : str  torneo|ruleta|aptitud   default = torneo
-      k_torneo         : int  [2, 10]      default = 3
-      elite_ratio      : float [0, 0.5]   default = 0.1
+      n                : int   [1, 30]             requerido
+      num_reinas       : int   [1, n]              default = n
+      tam_poblacion    : int   [2, 1000]           default = 100
+      max_generaciones : int   [1, 10000]          default = 500
+      tasa_mutacion    : float [0, 1]              default = 0.1
+      metodo_seleccion : str   torneo|ruleta|aptitud  default = torneo
+      k_torneo         : int   [2, 10]             default = 3
+      elite_ratio      : float [0, 0.5]            default = 0.1
+      num_intentos     : int   [1, 100]            default = 1
 
     Returns:
         (params_dict, None)        si todo es válido.
@@ -67,14 +68,14 @@ def validar(datos: dict):
             errores.append(f"'{key}' debe ser decimal.")
             return default
 
-    # Leer n primero para validar num_reinas
+    # Leer n primero para poder validar num_reinas
     raw_n = datos.get("n")
     if raw_n is None:
         errores.append("'n' es requerido.")
         return None, errores
     try:
         n = int(raw_n)
-        if n < 1:   errores.append("'n' debe ser al menos 1.")
+        if n < 1:    errores.append("'n' debe ser al menos 1.")
         elif n > 30: errores.append("'n' debe ser como máximo 30.")
     except (ValueError, TypeError):
         errores.append("'n' debe ser un entero.")
@@ -84,6 +85,7 @@ def validar(datos: dict):
     tam_poblacion    = _int("tam_poblacion",     100,  2,    1000)
     max_generaciones = _int("max_generaciones",  500,  1,    10000)
     k_torneo         = _int("k_torneo",          3,    2,    10)
+    num_intentos     = _int("num_intentos",      1,    1,    100)   # ← nuevo
     tasa_mutacion    = _float("tasa_mutacion",   0.1,  0.0,  1.0)
     elite_ratio      = _float("elite_ratio",     0.1,  0.0,  0.5)
 
@@ -106,6 +108,7 @@ def validar(datos: dict):
         "metodo_seleccion": metodo,
         "k_torneo":         k_torneo,
         "elite_ratio":      elite_ratio,
+        "num_intentos":     num_intentos,   # ← nuevo
     }, None
 
 
@@ -118,7 +121,7 @@ def salud():
     """Health-check del servidor."""
     return jsonify({
         "estado":   "ok",
-        "servicio": "N-Reinas AG v2.0",
+        "servicio": "N-Reinas AG v2.1",
         "metodos_seleccion": ["torneo", "ruleta", "aptitud"],
         "timestamp": int(time.time()),
     }), 200
@@ -139,7 +142,8 @@ def resolver():
       "tasa_mutacion"    : 0.1,         ← opcional
       "metodo_seleccion" : "torneo",    ← "torneo" | "ruleta" | "aptitud"
       "k_torneo"         : 3,           ← opcional (solo torneo)
-      "elite_ratio"      : 0.1          ← opcional
+      "elite_ratio"      : 0.1,         ← opcional
+      "num_intentos"     : 1            ← opcional: corridas del AG
     }
 
     RESPUESTA (200):
@@ -151,6 +155,7 @@ def resolver():
       "conflictos"       : 0,
       "resuelto"         : true,
       "solucion"         : [3,6,2,7,1,4,0,5],
+      "intento_ganador"  : 1,
       "tiempo_segundos"  : 0.083,
       "historial_aptitud": [18, 22, ...],
       "parametros_usados": { ... }
@@ -179,6 +184,7 @@ def resolver():
             "conflictos":        res["conflictos"],
             "resuelto":          res["resuelto"],
             "solucion":          res["solucion"],
+            "intento_ganador":   res["intento"] + 1,   # base 1 para el cliente
             "tiempo_segundos":   tiempo,
             "historial_aptitud": res["historial"],
             "parametros_usados": params,
@@ -193,26 +199,27 @@ def resolver():
 def docs():
     """Documentación de la API."""
     return jsonify({
-        "servicio": "N-Reinas · Algoritmo Genético API v2.0",
+        "servicio": "N-Reinas · Algoritmo Genético API v2.1",
         "metodos_seleccion_disponibles": {
             "torneo":  "k participantes aleatorios; gana el de mayor aptitud.",
             "ruleta":  "Probabilidad proporcional a la aptitud (roulette wheel).",
             "aptitud": "Rank-based: probabilidad ∝ rango ordinal. Evita superindividuo.",
         },
         "parametros": {
-            "n":                "int  [1-30]   requerido — tamaño del tablero",
-            "num_reinas":       "int  [1-n]    opcional  — reinas a colocar (default=n)",
-            "tam_poblacion":    "int  [2-1000] opcional  — default 100",
-            "max_generaciones": "int  [1-10000]opcional  — default 500",
-            "tasa_mutacion":    "float[0-1]    opcional  — default 0.1",
-            "metodo_seleccion": "str           opcional  — torneo|ruleta|aptitud",
-            "k_torneo":         "int  [2-10]   opcional  — default 3",
-            "elite_ratio":      "float[0-0.5]  opcional  — default 0.1",
+            "n":                "int  [1-30]    requerido — tamaño del tablero",
+            "num_reinas":       "int  [1-n]     opcional  — reinas a colocar (default=n)",
+            "tam_poblacion":    "int  [2-1000]  opcional  — default 100",
+            "max_generaciones": "int  [1-10000] opcional  — default 500",
+            "tasa_mutacion":    "float[0-1]     opcional  — default 0.1",
+            "metodo_seleccion": "str            opcional  — torneo|ruleta|aptitud",
+            "k_torneo":         "int  [2-10]    opcional  — default 3",
+            "elite_ratio":      "float[0-0.5]   opcional  — default 0.1",
+            "num_intentos":     "int  [1-100]   opcional  — corridas del AG (default 1)",
         },
         "ejemplo_curl": (
             "curl -X POST http://localhost:5000/resolver "
             "-H 'Content-Type: application/json' "
-            "-d '{\"n\":8,\"metodo_seleccion\":\"aptitud\"}'"
+            "-d '{\"n\":8,\"metodo_seleccion\":\"aptitud\",\"num_intentos\":3}'"
         ),
     }), 200
 
@@ -238,7 +245,7 @@ if __name__ == "__main__":
     port  = int(os.environ.get("PORT", 5000))
     debug = os.environ.get("FLASK_ENV") == "development"
     print("╔════════════════════════════════════════╗")
-    print("║  N-Reinas AG  ·  Flask API  v2.0       ║")
+    print("║  N-Reinas AG  ·  Flask API  v2.1       ║")
     print("╠════════════════════════════════════════╣")
     print(f"║  http://localhost:{port}/resolver        ║")
     print(f"║  http://localhost:{port}/salud           ║")

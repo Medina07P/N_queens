@@ -1,7 +1,7 @@
 """
 ╔══════════════════════════════════════════════════════════════════════╗
 ║         N-REINAS · ALGORITMO GENÉTICO — INTERFAZ GRÁFICA            ║
-║         interface.py  ·  versión 2.0                                ║
+║         interface.py  ·  versión 2.1                                ║
 ╚══════════════════════════════════════════════════════════════════════╝
 
 Interfaz Tkinter con TODOS los parámetros ingresables por teclado.
@@ -10,7 +10,8 @@ CAMPOS CONFIGURABLES (todos con Entry de teclado):
   · Tamaño del tablero N×N
   · Número de reinas (≤ N)
   · Tamaño de la población
-  · Número máximo de iteraciones
+  · Número máximo de iteraciones (generaciones)
+  · Número de intentos (corridas independientes del AG)
   · Tasa de mutación
   · k (participantes del torneo)
   · Ratio de élite
@@ -74,7 +75,6 @@ def _entry(parent, var, width=12, **kw):
                  insertbackground=C["text"],
                  relief="flat", bd=4,
                  font=("Consolas", 10), **kw)
-    # Resaltar borde al enfocar
     e.bind("<FocusIn>",  lambda ev: e.config(highlightbackground=C["accent"],
                                               highlightcolor=C["accent"],
                                               highlightthickness=1))
@@ -127,16 +127,17 @@ class AppNReinas:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("N-Reinas · Algoritmo Genético — v2.0")
+        self.root.title("N-Reinas · Algoritmo Genético — v2.1")
         self.root.geometry("1100x720")
         self.root.minsize(900, 600)
         self.root.configure(bg=C["bg"])
 
-        # Variables Tkinter (StringVar para permitir edición libre por teclado)
+        # Variables Tkinter (StringVar para edición libre por teclado)
         self.v_n          = tk.StringVar(value="8")
         self.v_reinas     = tk.StringVar(value="8")
         self.v_pob        = tk.StringVar(value="100")
         self.v_gen        = tk.StringVar(value="500")
+        self.v_intentos   = tk.StringVar(value="1")   # ← nuevo
         self.v_mut        = tk.StringVar(value="0.10")
         self.v_k          = tk.StringVar(value="3")
         self.v_elite      = tk.StringVar(value="0.10")
@@ -145,10 +146,11 @@ class AppNReinas:
         self.v_estado     = tk.StringVar(value="Listo")
 
         # Estado de ejecución
-        self.ejecutando   = False
+        self.ejecutando      = False
         self.hilo: Optional[threading.Thread] = None
         self.historial: List[float] = []
-        self.resultado    = None
+        self.resultado       = None
+        self.ultimo_params   = {}   # ← guardamos params para usarlos en _mostrar_resultado
 
         self._build_ui()
 
@@ -191,7 +193,7 @@ class AppNReinas:
         """Panel de parámetros — TODOS ingresables por teclado."""
         sec = _seccion(parent, "⚙️  Parámetros — ingresa con teclado")
 
-        # Tablero y reinas
+        # Tablero y reinas (lado a lado)
         fila = tk.Frame(sec, bg=C["card"])
         fila.pack(fill="x", padx=10, pady=4)
 
@@ -200,7 +202,6 @@ class AppNReinas:
         _lbl(left, "Tamaño del tablero (N×N)").pack(anchor="w")
         e_n = _entry(left, self.v_n, width=8)
         e_n.pack(anchor="w", ipady=3)
-        # Sincronizar reinas ≤ N automáticamente
         self.v_n.trace_add("write", self._sync_reinas)
 
         right = tk.Frame(fila, bg=C["card"])
@@ -210,6 +211,7 @@ class AppNReinas:
 
         _campo(sec, "Tamaño de la población", self.v_pob)
         _campo(sec, "Número de iteraciones (generaciones)", self.v_gen)
+        _campo(sec, "Número de intentos (corridas del AG)", self.v_intentos)  # ← nuevo
         _campo(sec, "Tasa de mutación (ej: 0.05 · 0.10 · 0.20)", self.v_mut)
         _campo(sec, "k — participantes por torneo", self.v_k)
         _campo(sec, "Élite (fracción, ej: 0.10)", self.v_elite)
@@ -239,13 +241,10 @@ class AppNReinas:
                 command=lambda: self._toggle_k()
             )
             rb.pack(side="left", padx=4, pady=2)
-            # Tooltip como label pequeño
             tk.Label(rf, text=tooltip, font=("Segoe UI", 7),
                      bg=C["card"], fg=C["text3"],
                      wraplength=200, justify="left").pack(side="left", padx=6)
             self.radio_frames[valor] = rf
-
-        self.k_frame = None  # Se gestiona en _toggle_k
 
     def _sync_reinas(self, *_):
         """Auto-actualiza reinas = N cuando se cambia N (si reinas > N)."""
@@ -258,8 +257,8 @@ class AppNReinas:
             pass
 
     def _toggle_k(self):
-        """Resalta visualmente el k-torneo solo cuando el método es torneo."""
-        pass  # El campo siempre es visible; la validación ocurre al ejecutar
+        """Reservado para resaltar visualmente el campo k según método."""
+        pass
 
     def _build_buttons(self, parent):
         f = tk.Frame(parent, bg=C["bg"])
@@ -342,6 +341,7 @@ class AppNReinas:
         """
         errores = []
 
+        # ── helpers locales de validación ──
         def _int(var, nombre, lo, hi):
             try:
                 v = int(var.get())
@@ -364,14 +364,15 @@ class AppNReinas:
                 errores.append(f"{nombre}: debe ser un número decimal (ej: 0.10).")
                 return None
 
-        n       = _int(self.v_n,    "Tamaño N",       1,  30)
-        reinas  = _int(self.v_reinas,"Núm. reinas",    1,  n or 30)
-        pob     = _int(self.v_pob,  "Población",       2, 1000)
-        gen     = _int(self.v_gen,  "Iteraciones",     1, 10000)
-        mut     = _float(self.v_mut,"Tasa mutación",   0.0, 1.0)
-        k       = _int(self.v_k,    "k torneo",        2,  10)
-        elite   = _float(self.v_elite,"Élite ratio",   0.0, 0.5)
-        metodo  = self.v_metodo.get()
+        n        = _int(self.v_n,       "Tamaño N",        1,   30)
+        reinas   = _int(self.v_reinas,  "Núm. reinas",     1,   n or 30)
+        pob      = _int(self.v_pob,     "Población",       2,   1000)
+        gen      = _int(self.v_gen,     "Iteraciones",     1,   10000)
+        intentos = _int(self.v_intentos,"Núm. intentos",   1,   100)   # ← nuevo
+        mut      = _float(self.v_mut,   "Tasa mutación",   0.0, 1.0)
+        k        = _int(self.v_k,       "k torneo",        2,   10)
+        elite    = _float(self.v_elite, "Élite ratio",     0.0, 0.5)
+        metodo   = self.v_metodo.get()
 
         if n is not None and reinas is not None and reinas > n:
             errores.append(f"Núm. reinas ({reinas}) no puede superar N ({n}).")
@@ -380,10 +381,15 @@ class AppNReinas:
             return None, "\n".join(errores)
 
         return {
-            "n": n, "num_reinas": reinas,
-            "tam_poblacion": pob, "max_generaciones": gen,
-            "tasa_mutacion": mut, "metodo_seleccion": metodo,
-            "k_torneo": k, "elite_ratio": elite,
+            "n":                n,
+            "num_reinas":       reinas,
+            "tam_poblacion":    pob,
+            "max_generaciones": gen,
+            "tasa_mutacion":    mut,
+            "metodo_seleccion": metodo,
+            "k_torneo":         k,
+            "elite_ratio":      elite,
+            "num_intentos":     intentos,   # ← nuevo
         }, None
 
     # ── Ejecución ────────────────────────────────────────────────────
@@ -391,13 +397,17 @@ class AppNReinas:
     def _ejecutar(self):
         if self.ejecutando:
             return
+
         params, error = self._leer_params()
         if error:
             messagebox.showerror("Parámetros inválidos", error)
             return
 
+        # Guardar params para que _mostrar_resultado pueda accederlos
+        self.ultimo_params = params
+
         self.ejecutando = True
-        self.historial = []
+        self.historial  = []
         self._log_clear()
         self.btn_run.config(state="disabled")
         self.btn_stop.config(state="normal")
@@ -406,7 +416,8 @@ class AppNReinas:
 
         self._log(
             f"🚀 N={params['n']} | Reinas={params['num_reinas']} | "
-            f"Pob={params['tam_poblacion']} | Gen={params['max_generaciones']}", "info"
+            f"Pob={params['tam_poblacion']} | Gen={params['max_generaciones']} | "
+            f"Intentos={params['num_intentos']}", "info"
         )
         self._log(
             f"   Mutación={params['tasa_mutacion']:.2f} | "
@@ -415,24 +426,31 @@ class AppNReinas:
         )
         self._log("─" * 44, "dim")
 
-        max_gen = params["max_generaciones"]
+        max_gen      = params["max_generaciones"]
+        num_intentos = params["num_intentos"]
 
-        def _cb(gen, apt, conflictos):
-            """Callback de progreso — se llama desde el hilo del AG."""
-            pct = min(99, (gen / max_gen) * 100)
+        def _cb(gen, apt, conflictos, intento):
+            """
+            Callback de progreso — llamado desde el hilo del AG.
+            Firma: (gen, apt, conflictos, intento)
+            """
+            # Progreso total = fracción sobre (num_intentos * max_gen)
+            pct = min(99, ((intento * max_gen + gen) / (num_intentos * max_gen)) * 100)
             self.root.after(0, lambda: self.v_progreso.set(pct))
+
             if gen % max(1, max_gen // 25) == 0:
                 color = "ok" if conflictos == 0 else None
                 self._log(
-                    f"  Gen {gen:5d}  |  Aptitud: {apt:3d}  |  Conflictos: {conflictos}",
+                    f"  [I{intento+1}] Gen {gen:5d}  |  "
+                    f"Apt: {apt:3d}  |  Conflictos: {conflictos}",
                     color
                 )
 
         def _hilo():
             try:
-                t0 = time.time()
+                t0  = time.time()
                 res = algoritmo_genetico(callback_progreso=_cb, **params)
-                t  = time.time() - t0
+                t   = time.time() - t0
                 self.root.after(0, lambda: self._mostrar_resultado(res, t))
             except Exception as ex:
                 self.root.after(0, lambda: self._mostrar_error(str(ex)))
@@ -451,21 +469,26 @@ class AppNReinas:
         self.resultado = r
         self.historial = r["historial"]
 
+        # Recuperamos num_intentos de los últimos params guardados
+        num_intentos = self.ultimo_params.get("num_intentos", 1)
+
         estado = "✅ SOLUCIÓN PERFECTA" if r["resuelto"] else "⚠️  Mejor aproximación"
         color  = "ok" if r["resuelto"] else "warn"
 
         self._log("─" * 44, "dim")
         self._log(f"\n  {estado}", color)
-        self._log(f"  Aptitud:    {r['aptitud']}")
-        self._log(f"  Conflictos: {r['conflictos']}")
-        self._log(f"  Generación: {r['generacion']}")
-        self._log(f"  Tiempo:     {tiempo:.3f}s")
-        self._log(f"  Cromosoma:  {r['solucion']}", "info")
+        self._log(f"  Aptitud:         {r['aptitud']}")
+        self._log(f"  Conflictos:      {r['conflictos']}")
+        self._log(f"  Generación:      {r['generacion']}")
+        self._log(f"  Intento ganador: {r['intento'] + 1} / {num_intentos}")
+        self._log(f"  Tiempo:          {tiempo:.3f}s")
+        self._log(f"  Cromosoma:       {r['solucion']}", "info")
 
         self.v_progreso.set(100)
         self.v_estado.set(
-            f"{estado}  |  Gen {r['generacion']}  |  {tiempo:.2f}s"
+            f"{estado}  |  Gen {r['generacion']}  |  Intento {r['intento']+1}/{num_intentos}  |  {tiempo:.2f}s"
         )
+
         self._draw_board(r["solucion"])
         if MPL:
             self._draw_chart(r["historial"],
@@ -510,7 +533,6 @@ class AppNReinas:
 
         self.canvas.delete("all")
 
-        # Detectar columnas con conflictos
         en_conflicto = set()
         for i in range(nr):
             for j in range(i + 1, nr):
@@ -548,7 +570,6 @@ class AppNReinas:
                         fill=C["queen"]
                     )
 
-        # Etiquetas de columnas
         if cell >= 18:
             for col in range(n):
                 self.canvas.create_text(
