@@ -205,3 +205,20 @@ Documentación completa de la API en JSON.
 | 30 | Muy alta | 30–120s |
 
 Para N > 20, aumentar `tam_poblacion` a 300+ y `max_generaciones` a 3000+.
+
+### Ejemplo de representación — N=4
+
+Cromosoma: `[1, 3, 0, 2]`
+```
+  +---+---+---+---+
+4 | · | · | Q | · |
+  +---+---+---+---+
+3 | · | · | · | Q |
+  +---+---+---+---+
+2 | Q | · | · | · |
+  +---+---+---+---+
+1 | · | Q | · | · |
+  +---+---+---+---+
+     A   B   C   D
+```
+índice = columna, valor = fila donde va la reina

@@ -1,356 +1,418 @@
 """
 ╔══════════════════════════════════════════════════════════════════════╗
 ║         PROBLEMA DE LAS N-REINAS — ALGORITMO GENÉTICO               ║
-║         Módulo principal: genetic_nqueens.py                         ║
+║         genetic_nqueens.py  ·  versión 2.0                          ║
 ╚══════════════════════════════════════════════════════════════════════╝
 
 DESCRIPCIÓN GENERAL:
 --------------------
 Resuelve el problema de las N-Reinas mediante un Algoritmo Genético (AG).
-El objetivo es ubicar N reinas en un tablero N×N sin que se ataquen entre sí,
-es decir, sin conflictos en filas, columnas o diagonales.
+Soporta tablero N×N con num_reinas reinas (num_reinas ≤ N).
 
 REPRESENTACIÓN:
 ---------------
-Un individuo (cromosoma) es una lista de N enteros donde el índice representa
-la columna y el valor representa la fila en que está ubicada la reina.
-Ejemplo para N=4: [1, 3, 0, 2] → reina en col0-fila1, col1-fila3, etc.
-Esta representación garantiza que no haya conflictos de columna ni de fila
-(es una permutación de 0..N-1). Solo quedan por resolver los conflictos diagonales.
+Individuo = lista de num_reinas enteros, cada uno en [0, N-1].
+El índice representa la COLUMNA y el valor representa la FILA.
+Cuando num_reinas == N se usa permutación estricta → garantiza sin
+conflictos de fila/columna de partida, solo quedan diagonales.
 
-FLUJO DEL ALGORITMO:
---------------------
-1. Inicialización  → Crear población aleatoria de permutaciones
-2. Evaluación      → Calcular aptitud (conflictos diagonales)
-3. Selección       → Torneo o Ruleta para elegir padres
-4. Cruce           → Cruce de Orden (OX) multipunto
-5. Mutación        → Swap aleatorio con cierta probabilidad
-6. Reemplazo       → Elitismo + nueva generación
-7. Repetir 2-6 hasta alcanzar la solución o el máximo de generaciones
+TRES MÉTODOS DE SELECCIÓN:
+---------------------------
+  1. torneo  → k participantes aleatorios; gana el de mayor aptitud.
+  2. ruleta  → Proporcional a aptitud (roulette wheel selection).
+  3. aptitud → Por RANGO (rank-based): usa la posición ordinal, no el
+               valor absoluto de aptitud. Evita el superindividuo.
+
+FLUJO:
+------
+  Gen 0 : Población inicial aleatoria (permutaciones o aleatorio)
+  Gen 1+: Evaluación → Selección → Cruce OX → Mutación → Reemplazo
 """
 
 import random
-import math
 from typing import List, Tuple, Callable, Optional
 
 
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 1: INICIALIZACIÓN DE LA POBLACIÓN
+# SECCIÓN 1 — INICIALIZACIÓN
 # ══════════════════════════════════════════════════════════════════════
 
-def crear_individuo(n: int) -> List[int]:
+def crear_individuo(n: int, num_reinas: int) -> List[int]:
     """
-    Crea un individuo (cromosoma) como una permutación aleatoria de [0..n-1].
-    
-    Al ser permutación, garantizamos que no hay dos reinas en la misma fila
-    ni en la misma columna. Así el espacio de búsqueda se reduce enormemente.
-    
+    Crea un individuo aleatorio.
+
+    Si num_reinas == n → permutación de [0..n-1] (garantiza no-repetición
+    de fila/columna; solo quedan conflictos diagonales por resolver).
+    Si num_reinas < n → valores aleatorios en [0, n-1] (la función de
+    aptitud penaliza tanto filas como diagonales repetidas).
+
     Args:
-        n: Número de reinas (y tamaño del tablero).
-    
+        n         : Tamaño del tablero N×N.
+        num_reinas: Número de reinas a colocar (≤ n).
     Returns:
-        Lista de n enteros únicos en [0, n-1], en orden aleatorio.
+        Lista de num_reinas enteros representando filas.
     """
-    individuo = list(range(n))
-    random.shuffle(individuo)
-    return individuo
+    if num_reinas == n:
+        ind = list(range(n))
+        random.shuffle(ind)
+        return ind
+    return [random.randint(0, n - 1) for _ in range(num_reinas)]
 
 
-def inicializar_poblacion(tam_poblacion: int, n: int) -> List[List[int]]:
+def inicializar_poblacion(tam_poblacion: int, n: int, num_reinas: int) -> List[List[int]]:
     """
-    Genera la población inicial con `tam_poblacion` individuos distintos.
-    
-    Se intenta evitar duplicados exactos para mantener diversidad genética,
-    aunque para N pequeño pueden existir colisiones inevitables.
-    
+    Genera la población inicial maximizando diversidad genética.
+
+    Evita cromosomas duplicados hasta donde sea posible (importante para
+    una exploración amplia del espacio de búsqueda en la generación 0).
+
     Args:
-        tam_poblacion: Número de individuos en la población.
-        n:             Tamaño del tablero (y número de reinas).
-    
+        tam_poblacion: Tamaño de la población.
+        n            : Tamaño del tablero.
+        num_reinas   : Número de reinas.
     Returns:
-        Lista de individuos (lista de listas).
+        Lista de tam_poblacion individuos.
     """
-    poblacion = []
-    vistos = set()
-    intentos = 0
-    max_intentos = tam_poblacion * 10  # Evitar bucle infinito en N pequeño
-
-    while len(poblacion) < tam_poblacion and intentos < max_intentos:
-        ind = crear_individuo(n)
+    poblacion, vistos = [], set()
+    for _ in range(tam_poblacion * 20):
+        if len(poblacion) >= tam_poblacion:
+            break
+        ind = crear_individuo(n, num_reinas)
         clave = tuple(ind)
         if clave not in vistos:
             vistos.add(clave)
             poblacion.append(ind)
-        intentos += 1
-
-    # Si no alcanzamos el tamaño (N muy pequeño), completamos con duplicados
+    # Completar si el espacio combinatorio es muy pequeño
     while len(poblacion) < tam_poblacion:
-        poblacion.append(crear_individuo(n))
-
+        poblacion.append(crear_individuo(n, num_reinas))
     return poblacion
 
 
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 2: FUNCIÓN DE APTITUD (FITNESS)
+# SECCIÓN 2 — FUNCIÓN DE APTITUD (FITNESS)
 # ══════════════════════════════════════════════════════════════════════
 
-def contar_conflictos(individuo: List[int]) -> int:
+def contar_conflictos(individuo: List[int], n: int) -> int:
     """
-    Cuenta el número de pares de reinas en conflicto diagonal.
-    
-    Como la representación es una permutación, ya no hay conflictos de
-    fila ni columna. Solo verificamos diagonales: dos reinas (i, individuo[i])
-    y (j, individuo[j]) están en diagonal si |i - j| == |individuo[i] - individuo[j]|.
-    
+    Cuenta pares de reinas en conflicto (fila o diagonal).
+
+    Dos reinas en columnas i y j están en conflicto si:
+      · Misma fila:     individuo[i] == individuo[j]
+      · Misma diagonal: |i - j| == |individuo[i] - individuo[j]|
+
+    Con la representación por permutación (num_reinas == n), los conflictos
+    de fila son imposibles por construcción; solo aparecen diagonales.
+
     Args:
-        individuo: Cromosoma (permutación de filas).
-    
+        individuo: Cromosoma (lista de filas por columna).
+        n        : Tamaño del tablero (reservado para validaciones futuras).
     Returns:
-        Número de pares en conflicto (0 = solución perfecta).
+        Número de pares en conflicto. 0 = solución perfecta.
     """
-    n = len(individuo)
+    nr = len(individuo)
     conflictos = 0
-    for i in range(n):
-        for j in range(i + 1, n):
-            # Conflicto diagonal si diferencia de col == diferencia de fila
-            if abs(i - j) == abs(individuo[i] - individuo[j]):
+    for i in range(nr):
+        for j in range(i + 1, nr):
+            if individuo[i] == individuo[j]:
+                conflictos += 1
+            elif abs(i - j) == abs(individuo[i] - individuo[j]):
                 conflictos += 1
     return conflictos
 
 
-def aptitud(individuo: List[int]) -> float:
+def aptitud_ind(individuo: List[int], n: int) -> int:
     """
-    Calcula la aptitud de un individuo (mayor es mejor).
-    
-    La aptitud se define como el máximo posible de conflictos menos los
-    conflictos reales. Así, aptitud máxima = 0 conflictos = solución.
-    
-    Máximo de conflictos posibles = C(n, 2) = n*(n-1)/2
-    
+    Aptitud = máx_posibles_conflictos − conflictos_reales.
+
+    Máximo = C(num_reinas, 2) = nr*(nr-1)/2.
+    Aptitud máxima = 0 conflictos = solución perfecta.
+    Esto convierte la minimización de conflictos en un problema de
+    maximización estándar para los algoritmos evolutivos.
+
     Args:
         individuo: Cromosoma a evaluar.
-    
+        n        : Tamaño del tablero.
     Returns:
-        Valor de aptitud en [0, n*(n-1)/2]. Mayor = mejor.
+        Entero en [0, nr*(nr-1)/2].
     """
-    n = len(individuo)
-    max_conflictos = n * (n - 1) // 2
-    conflictos = contar_conflictos(individuo)
-    return max_conflictos - conflictos
+    nr = len(individuo)
+    return (nr * (nr - 1) // 2) - contar_conflictos(individuo, n)
 
 
-def es_solucion(individuo: List[int]) -> bool:
-    """Verifica si el individuo es una solución perfecta (0 conflictos)."""
-    return contar_conflictos(individuo) == 0
+def es_solucion(individuo: List[int], n: int) -> bool:
+    """Retorna True si el individuo no tiene ningún conflicto."""
+    return contar_conflictos(individuo, n) == 0
 
 
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 3: MÉTODOS DE SELECCIÓN
+# SECCIÓN 3 — MÉTODOS DE SELECCIÓN
 # ══════════════════════════════════════════════════════════════════════
 
 def seleccion_torneo(
     poblacion: List[List[int]],
-    aptitudes: List[float],
+    aptitudes: List[int],
     k: int = 3
 ) -> List[int]:
     """
-    Selección por torneo: elige k individuos al azar y retorna el mejor.
-    
-    El torneo simula una competencia: de k candidatos aleatorios, el que
-    tenga mayor aptitud "gana" y se convierte en padre. Es eficiente y
-    mantiene presión selectiva ajustable mediante k.
-    
+    SELECCIÓN POR TORNEO.
+
+    Elige k individuos al azar de la población y retorna el de mayor aptitud.
+    Repitiendo el proceso se seleccionan los padres para el cruce.
+
+    Parámetro k controla la presión selectiva:
+      · k=2   → presión baja, alta diversidad.
+      · k=3-5 → balance recomendado para N-Reinas.
+      · k≥7   → convergencia rápida, riesgo de pérdida de diversidad.
+
+    Ventajas: robusto, eficiente O(k), no necesita normalización de aptitudes.
+
     Args:
-        poblacion:  Lista de cromosomas.
-        aptitudes:  Lista de aptitudes correspondientes.
-        k:          Tamaño del torneo (cuántos compiten). Más grande = más presión.
-    
+        poblacion : Lista de cromosomas.
+        aptitudes : Aptitud de cada individuo (mismo índice).
+        k         : Número de participantes del torneo.
     Returns:
-        El individuo ganador del torneo.
+        Copia del cromosoma ganador.
     """
-    indices = random.sample(range(len(poblacion)), min(k, len(poblacion)))
-    ganador_idx = max(indices, key=lambda i: aptitudes[i])
-    return poblacion[ganador_idx][:]  # Copia para no mutar el original
+    candidatos = random.sample(range(len(poblacion)), min(k, len(poblacion)))
+    ganador = max(candidatos, key=lambda i: aptitudes[i])
+    return poblacion[ganador][:]
 
 
 def seleccion_ruleta(
     poblacion: List[List[int]],
-    aptitudes: List[float]
+    aptitudes: List[int]
 ) -> List[int]:
     """
-    Selección por ruleta (proporcional a la aptitud).
-    
-    Cada individuo tiene una probabilidad de ser seleccionado proporcional
-    a su aptitud relativa. Los más aptos "ocupan más espacio en la ruleta"
-    y tienen mayor probabilidad de ser elegidos.
-    
-    Para evitar problemas con aptitudes 0, se añade un pequeño épsilon.
-    
+    SELECCIÓN POR RULETA (Fitness Proportionate Selection).
+
+    Cada individuo ocupa un sector de la ruleta proporcional a su aptitud.
+    Un número aleatorio determina qué sector —y por tanto qué individuo— es
+    seleccionado.
+
+    Fórmula: P(individuo_i) = aptitud_i / Σ aptitudes
+
+    Ventaja: respeta la magnitud exacta de las aptitudes.
+    Desventaja: si un individuo tiene aptitud muy alta, domina la ruleta
+    y reduce la diversidad (problema del superindividuo). Para mitigarlo
+    se suma ε = 1e-6 evitando probabilidad exactamente 0.
+
     Args:
-        poblacion:  Lista de cromosomas.
-        aptitudes:  Lista de aptitudes correspondientes.
-    
+        poblacion : Lista de cromosomas.
+        aptitudes : Aptitud de cada individuo.
     Returns:
-        Individuo seleccionado por ruleta.
+        Copia del cromosoma seleccionado.
     """
-    epsilon = 1e-6
-    aptitudes_adj = [a + epsilon for a in aptitudes]
-    total = sum(aptitudes_adj)
-    
-    # Generar un punto aleatorio en [0, total]
+    eps = 1e-6
+    ajustadas = [a + eps for a in aptitudes]
+    total = sum(ajustadas)
     punto = random.uniform(0, total)
-    acumulado = 0.0
-    
-    for individuo, apt in zip(poblacion, aptitudes_adj):
-        acumulado += apt
-        if acumulado >= punto:
-            return individuo[:]  # Retorna copia
-    
-    # Fallback: retorna el último (por errores de punto flotante)
+    acum = 0.0
+    for ind, apt in zip(poblacion, ajustadas):
+        acum += apt
+        if acum >= punto:
+            return ind[:]
     return poblacion[-1][:]
 
 
+def seleccion_aptitud(
+    poblacion: List[List[int]],
+    aptitudes: List[int]
+) -> List[int]:
+    """
+    SELECCIÓN POR RANGO / APTITUD (Rank-Based Selection).
+
+    Resuelve el problema del superindividuo de la ruleta clásica asignando
+    probabilidades basadas en la POSICIÓN ordinal (rango) y no en el valor
+    absoluto de la aptitud.
+
+    PROCEDIMIENTO:
+      1. Ordenar individuos de peor (rango 1) a mejor (rango N).
+      2. Probabilidad de selección ∝ rango: P(i) = rango_i / Σ rangos.
+      3. Aplicar ruleta sobre estas probabilidades normalizadas por rango.
+
+    Ejemplo (N=4): aptitudes [10, 100, 30, 5]
+      Orden: índices [3, 0, 2, 1] → rangos [2, 4, 3, 1]
+      Probabilidades: [2/10, 4/10, 3/10, 1/10] = [20%, 40%, 30%, 10%]
+      El superindividuo (apt=100) solo tiene 40% en vez de ~78% con ruleta.
+
+    Ventaja sobre ruleta: distribución más equitativa, más diversidad.
+    Ventaja sobre torneo: considera toda la población, no solo k candidatos.
+
+    Args:
+        poblacion : Lista de cromosomas.
+        aptitudes : Aptitud de cada individuo.
+    Returns:
+        Copia del cromosoma seleccionado.
+    """
+    n = len(poblacion)
+    # Ordenar por aptitud ascendente y asignar rango 1..n
+    orden = sorted(range(n), key=lambda i: aptitudes[i])
+    rangos = [0] * n
+    for rango, idx in enumerate(orden, start=1):
+        rangos[idx] = rango
+
+    total = sum(rangos)
+    punto = random.uniform(0, total)
+    acum = 0.0
+    for idx, r in enumerate(rangos):
+        acum += r
+        if acum >= punto:
+            return poblacion[idx][:]
+    return poblacion[orden[-1]][:]
+
+
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 4: OPERADORES DE CRUCE
+# SECCIÓN 4 — CRUCE MULTIPUNTO (ORDER CROSSOVER — OX)
 # ══════════════════════════════════════════════════════════════════════
 
-def cruce_ox(padre1: List[int], padre2: List[int]) -> Tuple[List[int], List[int]]:
+def cruce_ox(padre1: List[int], padre2: List[int], n: int) -> Tuple[List[int], List[int]]:
     """
-    Cruce de Orden (Order Crossover - OX): preserva la estructura de permutación.
-    
-    El OX es ideal para permutaciones porque garantiza que el hijo sea también
-    una permutación válida. Funciona así:
-    
-    1. Seleccionar dos puntos de corte aleatorios [p1, p2].
-    2. El hijo1 copia el segmento de padre1 entre p1 y p2.
-    3. El resto de posiciones se rellenan con los elementos de padre2
-       en el orden en que aparecen (omitiendo los ya incluidos).
-    4. Se genera hijo2 de forma simétrica.
-    
-    Ejemplo:
-        padre1 = [1, 2 | 3, 4, 5 | 6, 7]   (segmento: [3,4,5])
-        padre2 = [5, 4, 6, 7, 2, 3, 1]
-        hijo1  = [6, 7 | 3, 4, 5 | 2, 1]   (de padre2: 6,7,2,1 → llena resto)
-    
+    CRUCE DE ORDEN OX (Order Crossover) — operador multipunto.
+
+    Diseñado para cromosomas de tipo permutación. GARANTIZA que el hijo
+    generado es siempre una permutación válida (sin duplicados ni faltantes),
+    lo cual es esencial para la representación elegida.
+
+    PROCEDIMIENTO (para num_reinas == n):
+      1. Elegir aleatoriamente dos puntos de corte p1 y p2.
+      2. Copiar segmento [p1..p2] del padre1 al hijo1 (conserva posición).
+      3. Rellenar posiciones restantes de hijo1 con elementos de padre2
+         en orden circular desde p2+1, omitiendo los ya copiados.
+      4. Generar hijo2 simétricamente (intercambiar roles de padres).
+
+    El OX preserva los "bloques constructivos" (building blocks):
+    subsecuencias de alta calidad ya descubiertas por generaciones anteriores.
+    Esto acelera la convergencia vs. cruce de un solo punto.
+
+    Para num_reinas < n: cruce de 1 punto simple (valores no son permutación).
+
     Args:
         padre1, padre2: Cromosomas padres.
-    
+        n             : Tamaño del tablero.
     Returns:
-        Tupla (hijo1, hijo2) como nuevas permutaciones válidas.
+        Tupla (hijo1, hijo2) ambos cromosomas válidos.
     """
-    n = len(padre1)
-    
-    # Seleccionar dos puntos de corte
-    p1, p2 = sorted(random.sample(range(n), 2))
-    
-    def _ox_hijo(p_a: List[int], p_b: List[int]) -> List[int]:
-        """Genera un hijo a partir del segmento de p_a y el resto de p_b."""
-        hijo = [None] * n
-        # Copiar segmento de p_a
-        hijo[p1:p2+1] = p_a[p1:p2+1]
-        
-        # Elementos de p_b no incluidos aún, en orden circular desde p2+1
-        usados = set(p_a[p1:p2+1])
-        restantes = [x for x in (p_b[p2+1:] + p_b[:p2+1]) if x not in usados]
-        
-        # Rellenar posiciones vacías en orden circular
-        pos = [(p2 + 1 + i) % n for i in range(n - (p2 - p1 + 1))]
-        for i, p in enumerate(pos):
-            hijo[p] = restantes[i]
-        
+    nr = len(padre1)
+
+    # Cruce de 1 punto para cromosomas no-permutación
+    if nr < n:
+        pt = random.randint(1, nr - 1)
+        return padre1[:pt] + padre2[pt:], padre2[:pt] + padre1[pt:]
+
+    # Cruce OX para permutaciones
+    p1, p2 = sorted(random.sample(range(nr), 2))
+
+    def _ox(pa: List[int], pb: List[int]) -> List[int]:
+        hijo = [None] * nr
+        hijo[p1:p2 + 1] = pa[p1:p2 + 1]
+        usados = set(pa[p1:p2 + 1])
+        restantes = [x for x in (pb[p2 + 1:] + pb[:p2 + 1]) if x not in usados]
+        posiciones = [(p2 + 1 + i) % nr for i in range(nr - (p2 - p1 + 1))]
+        for pos, val in zip(posiciones, restantes):
+            hijo[pos] = val
         return hijo
-    
-    hijo1 = _ox_hijo(padre1, padre2)
-    hijo2 = _ox_hijo(padre2, padre1)
-    return hijo1, hijo2
+
+    return _ox(padre1, padre2), _ox(padre2, padre1)
 
 
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 5: MUTACIÓN
+# SECCIÓN 5 — MUTACIÓN
 # ══════════════════════════════════════════════════════════════════════
 
-def mutar(individuo: List[int], tasa_mutacion: float) -> List[int]:
+def mutar(individuo: List[int], tasa: float, n: int) -> List[int]:
     """
-    Mutación por intercambio (swap mutation).
-    
-    Con probabilidad `tasa_mutacion`, selecciona dos posiciones aleatorias
-    del cromosoma e intercambia sus valores. Esto mantiene la propiedad de
-    permutación (no introduce duplicados) y permite explorar nuevas soluciones.
-    
-    Se pueden aplicar múltiples swaps en un solo individuo para mayor diversidad.
-    
+    MUTACIÓN POR INTERCAMBIO (Swap Mutation).
+
+    Selecciona dos posiciones aleatorias e intercambia sus valores.
+    Mantiene la propiedad de permutación (no introduce duplicados).
+
+    ROL DE LA MUTACIÓN:
+    El cruce explota conocimiento acumulado (explotación / exploitation).
+    La mutación introduce perturbaciones que permiten saltar barreras de
+    aptitud y explorar regiones no alcanzables solo por cruce.
+    Sin mutación, el AG converge prematuramente.
+
+    Número de swaps: max(1, int(n * tasa)) → proporcional a la tasa y N.
+    Para num_reinas < n: mutación por reset (nuevo valor aleatorio en [0,n-1]).
+
+    Tasas recomendadas:
+      · 0.01 – 0.05 : poca exploración (riesgo convergencia prematura)
+      · 0.05 – 0.15 : balance recomendado para N-Reinas
+      · 0.15 – 0.30 : alta exploración (puede degradar soluciones)
+      · > 0.30       : búsqueda casi aleatoria
+
     Args:
-        individuo:      Cromosoma a mutar.
-        tasa_mutacion:  Probabilidad de mutación en [0, 1].
-    
+        individuo: Cromosoma a mutar.
+        tasa     : Probabilidad de mutación [0, 1].
+        n        : Tamaño del tablero.
     Returns:
-        Cromosoma (posiblemente) mutado. Si no muta, retorna copia idéntica.
+        Cromosoma mutado (copia del original).
     """
-    resultado = individuo[:]
-    n = len(resultado)
-    
-    if n < 2:
-        return resultado
-    
-    # Número de posibles swaps = al menos 1, proporcional a n
-    num_swaps = max(1, int(n * tasa_mutacion))
-    
-    for _ in range(num_swaps):
-        if random.random() < tasa_mutacion:
-            i, j = random.sample(range(n), 2)
-            resultado[i], resultado[j] = resultado[j], resultado[i]
-    
-    return resultado
+    res = individuo[:]
+    nr = len(res)
+    if nr < 2:
+        return res
+
+    if nr == n:
+        # Swap mutation para permutaciones
+        for _ in range(max(1, int(nr * tasa))):
+            if random.random() < tasa:
+                i, j = random.sample(range(nr), 2)
+                res[i], res[j] = res[j], res[i]
+    else:
+        # Reset mutation para no-permutaciones
+        for i in range(nr):
+            if random.random() < tasa:
+                res[i] = random.randint(0, n - 1)
+    return res
 
 
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 6: REEMPLAZO GENERACIONAL (ELITISMO)
+# SECCIÓN 6 — REEMPLAZO CON ELITISMO
 # ══════════════════════════════════════════════════════════════════════
 
 def reemplazar_poblacion(
     poblacion_actual: List[List[int]],
     nueva_poblacion: List[List[int]],
-    aptitudes_actual: List[float],
+    aptitudes_actual: List[int],
     elite_ratio: float = 0.1
 ) -> List[List[int]]:
     """
-    Reemplazo generacional con elitismo.
-    
-    El elitismo preserva los mejores individuos de la generación actual para
-    asegurar que la calidad nunca disminuya entre generaciones. Funciona así:
-    
-    1. Seleccionar el top `elite_ratio` de la población actual (élite).
-    2. Completar con los individuos de la nueva generación.
-    3. Si la nueva generación es menor que el tamaño objetivo, se completa
-       con copias mutadas de la élite (re-diversificación).
-    
+    REEMPLAZO GENERACIONAL CON ELITISMO.
+
+    Preserva los mejores elite_ratio% individuos de la generación actual,
+    garantizando la propiedad de monotonía: la mejor solución jamás empeora.
+
+    PROCEDIMIENTO:
+      1. Ordenar población actual por aptitud descendente.
+      2. Copiar top num_elite individuos directamente a la sig. generación.
+      3. Completar con hijos de nueva_poblacion hasta alcanzar tam_poblacion.
+
+    elite_ratio = 0.10 (10%) es el valor por defecto recomendado.
+    Valores mayores aumentan la estabilidad pero reducen la diversidad.
+
     Args:
-        poblacion_actual:  Población de la generación anterior.
-        nueva_poblacion:   Hijos generados por cruce y mutación.
-        aptitudes_actual:  Aptitudes de la población actual.
-        elite_ratio:       Fracción de élite a preservar (default 10%).
-    
+        poblacion_actual : Generación anterior.
+        nueva_poblacion  : Hijos generados por cruce + mutación.
+        aptitudes_actual : Aptitudes de poblacion_actual.
+        elite_ratio      : Fracción de élite [0, 0.5].
     Returns:
-        Nueva población combinada del mismo tamaño que la actual.
+        Nueva población del mismo tamaño que poblacion_actual.
     """
     tam = len(poblacion_actual)
     num_elite = max(1, int(tam * elite_ratio))
-    
-    # Ordenar por aptitud descendente y extraer élite
-    indices_ordenados = sorted(range(tam), key=lambda i: aptitudes_actual[i], reverse=True)
-    elite = [poblacion_actual[i][:] for i in indices_ordenados[:num_elite]]
-    
-    # Combinar élite + nueva generación, truncar al tamaño original
-    combinada = elite + nueva_poblacion
-    return combinada[:tam]
+    orden = sorted(range(tam), key=lambda i: aptitudes_actual[i], reverse=True)
+    elite = [poblacion_actual[i][:] for i in orden[:num_elite]]
+    return (elite + nueva_poblacion)[:tam]
 
 
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 7: ALGORITMO GENÉTICO PRINCIPAL
+# SECCIÓN 7 — ALGORITMO GENÉTICO PRINCIPAL
 # ══════════════════════════════════════════════════════════════════════
 
 def algoritmo_genetico(
     n: int,
+    num_reinas: int,
     tam_poblacion: int,
     max_generaciones: int,
     tasa_mutacion: float,
@@ -360,227 +422,158 @@ def algoritmo_genetico(
     callback_progreso: Optional[Callable] = None
 ) -> dict:
     """
-    Algoritmo Genético completo para el problema de N-Reinas.
-    
-    FLUJO COMPLETO:
-    ───────────────
-    Gen 0: Población inicial aleatoria
-    Gen 1..max:
-        1. Evaluar aptitud de cada individuo
-        2. Verificar si existe solución perfecta → terminar
-        3. Seleccionar pares de padres (torneo o ruleta)
-        4. Cruzar padres con OX para generar hijos
-        5. Mutar hijos con probabilidad tasa_mutacion
-        6. Reemplazar población (élite + nuevos hijos)
-    
+    ALGORITMO GENÉTICO COMPLETO para el problema de N-Reinas.
+
+    FLUJO:
+      Gen 0 : Inicializar tam_poblacion permutaciones aleatorias.
+      Gen 1+:
+        1. Evaluar aptitud de cada individuo.
+        2. Si mejor_aptitud == máximo → SOLUCIÓN ENCONTRADA → terminar.
+        3. Seleccionar pares de padres (torneo | ruleta | aptitud).
+        4. Cruzar con OX multipunto → dos hijos por par.
+        5. Mutar hijos con probabilidad tasa_mutacion.
+        6. Reemplazar: élite + nuevos hijos.
+      Retornar mejor individuo encontrado en toda la ejecución.
+
     Args:
-        n:                   Tamaño del tablero (N×N) y número de reinas.
-        tam_poblacion:       Número de individuos por generación.
-        max_generaciones:    Límite máximo de iteraciones.
-        tasa_mutacion:       Probabilidad de mutación [0, 1].
-        metodo_seleccion:    "torneo" o "ruleta".
-        k_torneo:            Tamaño del torneo (solo aplica si método=torneo).
-        elite_ratio:         Fracción de élite a preservar entre generaciones.
-        callback_progreso:   Función(gen, mejor_aptitud, conflictos) opcional.
-    
+        n                : Tamaño del tablero (N×N).
+        num_reinas       : Número de reinas a ubicar (≤ n).
+        tam_poblacion    : Número de individuos por generación.
+        max_generaciones : Límite máximo de iteraciones.
+        tasa_mutacion    : Probabilidad de mutación [0, 1].
+        metodo_seleccion : "torneo" | "ruleta" | "aptitud".
+        k_torneo         : Participantes por torneo (solo si torneo).
+        elite_ratio      : Fracción de élite preservada [0, 0.5].
+        callback_progreso: Función(gen, mejor_apt, conflictos) opcional.
+
     Returns:
-        Diccionario con:
-            - solucion:      Mejor individuo encontrado.
-            - aptitud:       Aptitud del mejor individuo.
-            - conflictos:    Conflictos del mejor individuo (0 = solución perfecta).
-            - generacion:    Generación en que se encontró la mejor solución.
-            - historial:     Lista de mejores aptitudes por generación.
-            - resuelto:      True si se encontró solución perfecta.
-            - tablero:       Representación matricial del tablero final.
+        dict con claves: solucion, aptitud, conflictos, generacion,
+                         historial, resuelto, tablero.
     """
-    # Validaciones
+    # Validaciones de entrada
     if n < 1:
         raise ValueError("N debe ser al menos 1.")
+    if not (1 <= num_reinas <= n):
+        raise ValueError(f"num_reinas debe estar en [1, {n}].")
     if tam_poblacion < 2:
         raise ValueError("La población debe tener al menos 2 individuos.")
     if not (0.0 <= tasa_mutacion <= 1.0):
-        raise ValueError("La tasa de mutación debe estar en [0, 1].")
-    if metodo_seleccion not in ("torneo", "ruleta"):
-        raise ValueError("Método de selección debe ser 'torneo' o 'ruleta'.")
-    
-    # ── Inicialización ──────────────────────────────────────────────
-    poblacion = inicializar_poblacion(tam_poblacion, n)
-    historial = []
-    mejor_global = None
-    mejor_aptitud_global = -1
-    generacion_mejor = 0
-    
-    # Aptitud máxima posible (0 conflictos)
-    aptitud_maxima = n * (n - 1) // 2
-    
+        raise ValueError("tasa_mutacion debe estar en [0, 1].")
+    if metodo_seleccion not in ("torneo", "ruleta", "aptitud"):
+        raise ValueError("metodo_seleccion debe ser 'torneo', 'ruleta' o 'aptitud'.")
+
+    # Inicialización
+    poblacion = inicializar_poblacion(tam_poblacion, n, num_reinas)
+    historial, mejor_global, mejor_apt_global, gen_mejor = [], None, -1, 0
+    apt_maxima = num_reinas * (num_reinas - 1) // 2
+
     for gen in range(max_generaciones):
-        
-        # ── Evaluación ──────────────────────────────────────────────
-        aptitudes = [aptitud(ind) for ind in poblacion]
-        
-        # Mejor individuo de esta generación
-        mejor_idx = max(range(len(poblacion)), key=lambda i: aptitudes[i])
-        mejor_gen = poblacion[mejor_idx]
-        mejor_apt_gen = aptitudes[mejor_idx]
-        
-        # Actualizar mejor global
-        if mejor_apt_gen > mejor_aptitud_global:
-            mejor_global = mejor_gen[:]
-            mejor_aptitud_global = mejor_apt_gen
-            generacion_mejor = gen
-        
+        # Evaluación
+        aptitudes = [aptitud_ind(ind, n) for ind in poblacion]
+
+        # Mejor de la generación
+        idx_m = max(range(len(poblacion)), key=lambda i: aptitudes[i])
+        mejor_gen, mejor_apt_gen = poblacion[idx_m], aptitudes[idx_m]
+
+        if mejor_apt_gen > mejor_apt_global:
+            mejor_global, mejor_apt_global, gen_mejor = mejor_gen[:], mejor_apt_gen, gen
+
         historial.append(mejor_apt_gen)
-        
-        # Notificar progreso
-        conflictos_mejor = aptitud_maxima - mejor_apt_gen
         if callback_progreso:
-            callback_progreso(gen, mejor_apt_gen, conflictos_mejor)
-        
-        # ── Verificar solución perfecta ─────────────────────────────
-        if es_solucion(mejor_gen):
-            mejor_global = mejor_gen[:]
-            mejor_aptitud_global = mejor_apt_gen
-            generacion_mejor = gen
+            callback_progreso(gen, mejor_apt_gen, apt_maxima - mejor_apt_gen)
+
+        # Criterio de parada
+        if es_solucion(mejor_gen, n):
+            mejor_global, gen_mejor = mejor_gen[:], gen
             break
-        
-        # ── Generación de nueva población ───────────────────────────
-        nueva_poblacion = []
-        
-        while len(nueva_poblacion) < tam_poblacion:
-            # Selección de padres
+
+        # Generación de nueva población
+        nueva = []
+        while len(nueva) < tam_poblacion:
             if metodo_seleccion == "torneo":
-                padre1 = seleccion_torneo(poblacion, aptitudes, k_torneo)
-                padre2 = seleccion_torneo(poblacion, aptitudes, k_torneo)
-            else:
-                padre1 = seleccion_ruleta(poblacion, aptitudes)
-                padre2 = seleccion_ruleta(poblacion, aptitudes)
-            
-            # Cruce OX
-            hijo1, hijo2 = cruce_ox(padre1, padre2)
-            
-            # Mutación
-            hijo1 = mutar(hijo1, tasa_mutacion)
-            hijo2 = mutar(hijo2, tasa_mutacion)
-            
-            nueva_poblacion.extend([hijo1, hijo2])
-        
-        # Recortar si generamos de más
-        nueva_poblacion = nueva_poblacion[:tam_poblacion]
-        
-        # ── Reemplazo con elitismo ──────────────────────────────────
-        poblacion = reemplazar_poblacion(poblacion, nueva_poblacion, aptitudes, elite_ratio)
-    
-    # Si no encontramos solución perfecta, usar el mejor global
+                p1 = seleccion_torneo(poblacion, aptitudes, k_torneo)
+                p2 = seleccion_torneo(poblacion, aptitudes, k_torneo)
+            elif metodo_seleccion == "ruleta":
+                p1 = seleccion_ruleta(poblacion, aptitudes)
+                p2 = seleccion_ruleta(poblacion, aptitudes)
+            else:  # aptitud (rank-based)
+                p1 = seleccion_aptitud(poblacion, aptitudes)
+                p2 = seleccion_aptitud(poblacion, aptitudes)
+
+            h1, h2 = cruce_ox(p1, p2, n)
+            nueva += [mutar(h1, tasa_mutacion, n), mutar(h2, tasa_mutacion, n)]
+
+        # Reemplazo
+        poblacion = reemplazar_poblacion(
+            poblacion, nueva[:tam_poblacion], aptitudes, elite_ratio
+        )
+
     if mejor_global is None:
         mejor_global = poblacion[0]
-        mejor_aptitud_global = aptitud(mejor_global)
-    
-    conflictos_finales = contar_conflictos(mejor_global)
-    resuelto = conflictos_finales == 0
-    
+        mejor_apt_global = aptitud_ind(mejor_global, n)
+
+    conflictos_f = contar_conflictos(mejor_global, n)
     return {
-        "solucion":    mejor_global,
-        "aptitud":     mejor_aptitud_global,
-        "conflictos":  conflictos_finales,
-        "generacion":  generacion_mejor,
-        "historial":   historial,
-        "resuelto":    resuelto,
-        "tablero":     individuo_a_tablero(mejor_global)
+        "solucion":   mejor_global,
+        "aptitud":    mejor_apt_global,
+        "conflictos": conflictos_f,
+        "generacion": gen_mejor,
+        "historial":  historial,
+        "resuelto":   conflictos_f == 0,
+        "tablero":    individuo_a_tablero(mejor_global, n),
     }
 
 
 # ══════════════════════════════════════════════════════════════════════
-# SECCIÓN 8: UTILIDADES DE VISUALIZACIÓN
+# SECCIÓN 8 — UTILIDADES
 # ══════════════════════════════════════════════════════════════════════
 
-def individuo_a_tablero(individuo: List[int]) -> List[List[int]]:
-    """
-    Convierte un cromosoma en una matriz 2D del tablero.
-    
-    La matriz tiene 1 donde hay una reina y 0 en casillas vacías.
-    Fila i, columna individuo[i] → reina.
-    
-    Args:
-        individuo: Cromosoma (permutación de filas).
-    
-    Returns:
-        Matriz n×n con 0s y 1s.
-    """
-    n = len(individuo)
+def individuo_a_tablero(individuo: List[int], n: int) -> List[List[int]]:
+    """Convierte cromosoma en matriz n×n (1=reina, 0=vacío)."""
     tablero = [[0] * n for _ in range(n)]
     for col, fila in enumerate(individuo):
-        tablero[fila][col] = 1
+        if 0 <= fila < n:
+            tablero[fila][col] = 1
     return tablero
 
 
-def imprimir_tablero(individuo: List[int]) -> str:
-    """
-    Genera una representación visual ASCII del tablero.
-    
-    Usa '♛' para las reinas y '·' para las casillas vacías.
-    Alterna colores de casilla con '[' y ']' para mayor legibilidad.
-    
-    Args:
-        individuo: Cromosoma a visualizar.
-    
-    Returns:
-        String con el tablero en ASCII art.
-    """
-    n = len(individuo)
-    lineas = []
-    separador = "  +" + ("---+" * n)
-    lineas.append(separador)
-    
+def imprimir_tablero(individuo: List[int], n: int) -> str:
+    """Representación ASCII del tablero. Reinas = ♛, vacío = ·"""
+    sep = "  +" + "---+" * n
+    lineas = [sep]
     for fila in range(n):
-        linea = f"{n - fila} |"
+        linea = f"{n - fila:2d} |"
         for col in range(n):
-            if individuo[col] == fila:
+            if col < len(individuo) and individuo[col] == fila:
                 linea += " ♛ |"
             else:
                 linea += " · |"
-        lineas.append(linea)
-        lineas.append(separador)
-    
-    # Etiquetas de columnas
-    cols = "    " + "   ".join(chr(65 + i) for i in range(n))
+        lineas += [linea, sep]
+    cols = "     " + "   ".join(chr(65 + i) for i in range(n))
     lineas.append(cols)
-    
     return "\n".join(lineas)
 
 
-def resumen_resultado(resultado: dict) -> str:
-    """Genera un resumen textual del resultado del algoritmo genético."""
-    estado = "✅ SOLUCIÓN ENCONTRADA" if resultado["resuelto"] else "⚠️  MEJOR APROXIMACIÓN"
+def resumen_resultado(r: dict) -> str:
+    estado = "✅ SOLUCIÓN PERFECTA" if r["resuelto"] else "⚠️  MEJOR APROXIMACIÓN"
     return (
-        f"\n{'='*50}\n"
-        f"  {estado}\n"
-        f"{'='*50}\n"
-        f"  Aptitud:      {resultado['aptitud']}\n"
-        f"  Conflictos:   {resultado['conflictos']}\n"
-        f"  Generación:   {resultado['generacion']}\n"
-        f"  Cromosoma:    {resultado['solucion']}\n"
-        f"{'='*50}\n"
+        f"\n{'='*52}\n  {estado}\n{'='*52}\n"
+        f"  Aptitud:    {r['aptitud']}\n"
+        f"  Conflictos: {r['conflictos']}\n"
+        f"  Generación: {r['generacion']}\n"
+        f"  Cromosoma:  {r['solucion']}\n"
+        f"{'='*52}\n"
     )
 
-
-# ══════════════════════════════════════════════════════════════════════
-# PUNTO DE ENTRADA PARA PRUEBA DIRECTA
-# ══════════════════════════════════════════════════════════════════════
 
 if __name__ == "__main__":
-    print("🧬 N-Reinas · Algoritmo Genético")
-    print("-" * 40)
-    
-    N = 8
-    resultado = algoritmo_genetico(
-        n=N,
-        tam_poblacion=100,
-        max_generaciones=1000,
-        tasa_mutacion=0.1,
-        metodo_seleccion="torneo",
-        callback_progreso=lambda g, a, c: print(f"  Gen {g:4d} | Aptitud: {a} | Conflictos: {c}")
-        if g % 50 == 0 else None
-    )
-    
-    print(resumen_resultado(resultado))
-    print(imprimir_tablero(resultado["solucion"]))
+    import sys
+    N  = int(sys.argv[1]) if len(sys.argv) > 1 else 8
+    NR = int(sys.argv[2]) if len(sys.argv) > 2 else N
+    M  = sys.argv[3]      if len(sys.argv) > 3 else "torneo"
+    print(f"🧬  N={N}  Reinas={NR}  Método={M}")
+    r = algoritmo_genetico(n=N, num_reinas=NR, tam_poblacion=150,
+                           max_generaciones=1000, tasa_mutacion=0.1,
+                           metodo_seleccion=M)
+    print(resumen_resultado(r))
+    print(imprimir_tablero(r["solucion"], N))

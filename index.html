@@ -51,7 +51,7 @@
     /* ── Layout ── */
     main {
       display: grid;
-      grid-template-columns: 320px 1fr;
+      grid-template-columns: 330px 1fr;
       gap: 20px;
       padding: 20px;
       flex: 1;
@@ -80,6 +80,7 @@
 
     /* ── Form controls ── */
     .field { margin-bottom: 14px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
     label {
       display: block;
       font-size: 0.8rem;
@@ -87,7 +88,7 @@
       margin-bottom: 5px;
       font-weight: 500;
     }
-    input[type="number"], select {
+    input[type="number"], input[type="text"], select {
       width: 100%;
       background: var(--panel);
       border: 1px solid var(--border);
@@ -99,7 +100,9 @@
       transition: border-color 0.2s;
       outline: none;
     }
-    input[type="number"]:focus, select:focus { border-color: var(--accent); }
+    input[type="number"]:focus,
+    input[type="text"]:focus,
+    select:focus { border-color: var(--accent); }
     select option { background: var(--card); }
 
     /* Range slider */
@@ -127,28 +130,41 @@
       text-align: right;
     }
 
-    /* Radio buttons */
-    .radio-group { display: flex; gap: 10px; }
+    /* Radio buttons — 3 opciones */
+    .radio-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
     .radio-opt {
-      flex: 1;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 8px;
+      gap: 4px;
+      padding: 10px 6px;
       border: 1px solid var(--border);
       border-radius: 8px;
       cursor: pointer;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
+      text-align: center;
       transition: all 0.2s;
       user-select: none;
+      line-height: 1.3;
     }
     .radio-opt input { display: none; }
+    .radio-opt .icon { font-size: 1.1rem; }
+    .radio-opt .desc {
+      font-size: 0.65rem;
+      color: var(--text3);
+      margin-top: 2px;
+    }
     .radio-opt:has(input:checked) {
       border-color: var(--accent);
       background: rgba(124, 58, 237, 0.15);
       color: #c4b5fd;
     }
+    .radio-opt:has(input:checked) .desc { color: #a78bfa; }
 
     /* Buttons */
     .btn {
@@ -212,11 +228,12 @@
     #log .warn  { color: var(--warn); }
     #log .info  { color: var(--accent2); }
     #log .err   { color: var(--error); }
+    #log .dim   { color: var(--text3); }
 
     /* Result badges */
     .result-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr 1fr 1fr;
       gap: 10px;
       margin-bottom: 16px;
     }
@@ -243,12 +260,12 @@
     .badge.success .badge-val { color: var(--success); }
     .badge.warn    .badge-val { color: var(--warn); }
 
-    /* Board canvas */
+    /* Board */
     #board-wrap {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 340px;
+      min-height: 300px;
       position: relative;
     }
     #board {
@@ -268,9 +285,9 @@
     .cell.dark     { background: var(--dark-sq); }
     .cell.queen    { background: var(--queen-bg); }
     .cell.conflict { background: var(--conflict); }
-    .cell.queen .piece, .cell.conflict .piece { color: var(--queen); }
+    .cell.queen .piece,
+    .cell.conflict .piece { color: var(--queen); }
 
-    /* Placeholder board msg */
     #board-placeholder {
       text-align: center;
       color: var(--text3);
@@ -278,9 +295,9 @@
       line-height: 2;
     }
 
-    /* Chart canvas */
-    #chart-wrap { margin-top: 16px; }
-    #evo-chart  { width: 100%; height: 120px; }
+    /* Chart */
+    #chart-wrap { margin-top: 4px; }
+    #evo-chart  { width: 100%; height: 120px; display: block; }
 
     /* Right column */
     .right-col { display: flex; flex-direction: column; gap: 16px; }
@@ -296,7 +313,12 @@
       padding: 8px 12px;
       margin-bottom: 16px;
     }
-    .api-bar label { font-size: 0.75rem; color: var(--text3); white-space: nowrap; }
+    .api-bar label {
+      font-size: 0.75rem;
+      color: var(--text3);
+      white-space: nowrap;
+      margin-bottom: 0;
+    }
     .api-bar input {
       flex: 1;
       background: transparent;
@@ -305,11 +327,22 @@
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.78rem;
       outline: none;
+      padding: 0;
+      border-radius: 0;
     }
+
+    /* k-field visibility */
+    #k-field { transition: opacity 0.2s; }
+    #k-field.dimmed { opacity: 0.35; pointer-events: none; }
 
     /* Responsive */
     @media (max-width: 800px) {
       main { grid-template-columns: 1fr; }
+      .radio-group { grid-template-columns: 1fr 1fr 1fr; }
+    }
+    @media (max-width: 480px) {
+      .radio-group { grid-template-columns: 1fr; }
+      .result-grid { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -317,66 +350,94 @@
 
 <header>
   <h1>♛ N-Reinas · Algoritmo Genético</h1>
-  <span>Inteligencia Artificial · FUP</span>
+  <span>Torneo · Ruleta · Aptitud (Rango)</span>
 </header>
 
 <main>
   <!-- ── Panel izquierdo ── -->
   <aside>
+    <!-- API URL -->
     <div class="card" style="margin-bottom:16px">
       <div class="card-title">🔗 Configuración API</div>
       <div class="api-bar">
         <label>URL</label>
-        <input type="text" id="api-url" value="https://nqueens-api.onrender.com" placeholder="https://tu-api.onrender.com">
+        <input type="text" id="api-url" value="https://n-queens-yd72.onrender.com" placeholder="https://tu-api.onrender.com">
       </div>
     </div>
 
+    <!-- Parámetros -->
     <div class="card" style="margin-bottom:16px">
       <div class="card-title">⚙️ Parámetros</div>
 
-      <div class="field">
-        <label>Tamaño N (tablero N×N)</label>
-        <input type="number" id="p-n" value="8" min="4" max="30">
+      <!-- N y Número de reinas — lado a lado, igual que interface.py -->
+      <div class="field-row">
+        <div>
+          <label>Tamaño tablero (N×N)</label>
+          <input type="number" id="p-n" value="8" min="1" max="30" oninput="syncReinas()">
+        </div>
+        <div>
+          <label>Número de reinas</label>
+          <input type="number" id="p-reinas" value="8" min="1" max="30">
+        </div>
       </div>
+
       <div class="field">
         <label>Tamaño de la población</label>
-        <input type="number" id="p-pob" value="100" min="10" max="1000">
+        <input type="number" id="p-pob" value="100" min="2" max="1000">
       </div>
       <div class="field">
         <label>Máx. generaciones</label>
-        <input type="number" id="p-gen" value="500" min="10" max="5000">
+        <input type="number" id="p-gen" value="500" min="1" max="10000">
       </div>
       <div class="field">
         <label>Tasa de mutación</label>
         <div class="range-row">
-          <input type="range" id="p-mut" min="0" max="0.5" step="0.01" value="0.1" oninput="document.getElementById('mut-val').textContent=parseFloat(this.value).toFixed(2)">
+          <input type="range" id="p-mut" min="0" max="0.5" step="0.01" value="0.1"
+                 oninput="document.getElementById('mut-val').textContent=parseFloat(this.value).toFixed(2)">
           <span class="range-val" id="mut-val">0.10</span>
         </div>
       </div>
       <div class="field">
         <label>Élite (fracción preservada)</label>
         <div class="range-row">
-          <input type="range" id="p-elite" min="0" max="0.5" step="0.01" value="0.1" oninput="document.getElementById('elite-val').textContent=parseFloat(this.value).toFixed(2)">
+          <input type="range" id="p-elite" min="0" max="0.5" step="0.01" value="0.1"
+                 oninput="document.getElementById('elite-val').textContent=parseFloat(this.value).toFixed(2)">
           <span class="range-val" id="elite-val">0.10</span>
         </div>
       </div>
+
+      <!-- Método de selección — 3 opciones igual que interface.py -->
       <div class="field">
         <label>Método de selección</label>
         <div class="radio-group">
           <label class="radio-opt">
-            <input type="radio" name="metodo" value="torneo" checked> 🏆 Torneo
+            <input type="radio" name="metodo" value="torneo" checked onchange="toggleK()">
+            <span class="icon">🏆</span>
+            <span>Torneo</span>
+            <span class="desc">k participantes, gana el mejor</span>
           </label>
           <label class="radio-opt">
-            <input type="radio" name="metodo" value="ruleta"> 🎡 Ruleta
+            <input type="radio" name="metodo" value="ruleta" onchange="toggleK()">
+            <span class="icon">🎡</span>
+            <span>Ruleta</span>
+            <span class="desc">Prob. ∝ aptitud</span>
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="metodo" value="aptitud" onchange="toggleK()">
+            <span class="icon">📊</span>
+            <span>Aptitud</span>
+            <span class="desc">Rango ordinal, evita superindividuo</span>
           </label>
         </div>
       </div>
+
       <div class="field" id="k-field">
         <label>k — participantes por torneo</label>
         <input type="number" id="p-k" value="3" min="2" max="10">
       </div>
     </div>
 
+    <!-- Botones + progreso + log -->
     <div class="card">
       <div class="card-title">▶ Ejecución</div>
       <button class="btn btn-primary" id="btn-run" onclick="ejecutar()">▶  Ejecutar Algoritmo</button>
@@ -387,7 +448,7 @@
         <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
       </div>
 
-      <div style="margin-top:12px">
+      <div style="margin-top:14px">
         <div class="card-title" style="margin-bottom:8px">📋 Log</div>
         <div id="log"></div>
       </div>
@@ -396,26 +457,45 @@
 
   <!-- ── Panel derecho ── -->
   <div class="right-col">
+
     <!-- Resultado numérico -->
     <div class="card" id="result-card" style="display:none">
       <div class="card-title">✅ Resultado</div>
       <div class="result-grid">
-        <div class="badge" id="b-estado"><span class="badge-val" id="v-estado">—</span><span class="badge-lbl">Estado</span></div>
-        <div class="badge"><span class="badge-val" id="v-conflictos">—</span><span class="badge-lbl">Conflictos</span></div>
-        <div class="badge"><span class="badge-val" id="v-aptitud">—</span><span class="badge-lbl">Aptitud</span></div>
-        <div class="badge"><span class="badge-val" id="v-gen">—</span><span class="badge-lbl">Generación</span></div>
-        <div class="badge"><span class="badge-val" id="v-tiempo">—</span><span class="badge-lbl">Tiempo (s)</span></div>
-        <div class="badge"><span class="badge-val" id="v-n">—</span><span class="badge-lbl">N reinas</span></div>
+        <div class="badge" id="b-estado">
+          <span class="badge-val" id="v-estado">—</span>
+          <span class="badge-lbl">Estado</span>
+        </div>
+        <div class="badge">
+          <span class="badge-val" id="v-conflictos">—</span>
+          <span class="badge-lbl">Conflictos</span>
+        </div>
+        <div class="badge">
+          <span class="badge-val" id="v-aptitud">—</span>
+          <span class="badge-lbl">Aptitud</span>
+        </div>
+        <div class="badge">
+          <span class="badge-val" id="v-gen">—</span>
+          <span class="badge-lbl">Generación</span>
+        </div>
+        <div class="badge">
+          <span class="badge-val" id="v-tiempo">—</span>
+          <span class="badge-lbl">Tiempo (s)</span>
+        </div>
+        <div class="badge">
+          <span class="badge-val" id="v-n">—</span>
+          <span class="badge-lbl">N reinas</span>
+        </div>
       </div>
       <div style="font-size:0.75rem;color:var(--text3);font-family:'JetBrains Mono',monospace" id="v-cromo"></div>
     </div>
 
     <!-- Tablero -->
     <div class="card">
-      <div class="card-title">♟ Tablero</div>
+      <div class="card-title">♟ Tablero de solución</div>
       <div id="board-wrap">
         <div id="board-placeholder">
-          <div style="font-size:2rem;margin-bottom:8px">♛</div>
+          <div style="font-size:2.5rem;margin-bottom:8px">♛</div>
           Ejecuta el algoritmo para ver la solución
         </div>
         <div id="board" style="display:none"></div>
@@ -424,7 +504,7 @@
 
     <!-- Gráfica de evolución -->
     <div class="card" id="chart-card" style="display:none">
-      <div class="card-title">📈 Evolución de la aptitud</div>
+      <div class="card-title">📈 Evolución de la aptitud por generación</div>
       <div id="chart-wrap">
         <canvas id="evo-chart"></canvas>
       </div>
@@ -437,8 +517,23 @@
 let abortCtrl = null;
 let corriendo = false;
 
-// ── Utilidades ───────────────────────────────────────────────────────
-function log(msg, cls='') {
+// ── Sincronizar num_reinas ≤ N (igual que interface.py v2.0) ────────
+function syncReinas() {
+  const n = parseInt(document.getElementById('p-n').value) || 8;
+  const reinasEl = document.getElementById('p-reinas');
+  reinasEl.max = n;
+  const r = parseInt(reinasEl.value) || n;
+  if (r > n) reinasEl.value = n;
+}
+
+// ── Mostrar/ocultar k según método ──────────────────────────────────
+function toggleK() {
+  const metodo = document.querySelector('input[name="metodo"]:checked').value;
+  document.getElementById('k-field').classList.toggle('dimmed', metodo !== 'torneo');
+}
+
+// ── Utilidades de Log ───────────────────────────────────────────────
+function log(msg, cls = '') {
   const el = document.getElementById('log');
   const line = document.createElement('div');
   if (cls) line.className = cls;
@@ -447,7 +542,11 @@ function log(msg, cls='') {
   el.scrollTop = el.scrollHeight;
 }
 
-function setProgress(pct, label, done=false) {
+function clearLog() {
+  document.getElementById('log').innerHTML = '';
+}
+
+function setProgress(pct, label, done = false) {
   const fill = document.getElementById('prog-fill');
   fill.style.width = pct + '%';
   fill.classList.toggle('done', done);
@@ -456,8 +555,10 @@ function setProgress(pct, label, done=false) {
 
 // ── Leer parámetros del formulario ───────────────────────────────────
 function getParams() {
+  const n = parseInt(document.getElementById('p-n').value);
   return {
-    n:                parseInt(document.getElementById('p-n').value),
+    n,
+    num_reinas:       parseInt(document.getElementById('p-reinas').value),
     tam_poblacion:    parseInt(document.getElementById('p-pob').value),
     max_generaciones: parseInt(document.getElementById('p-gen').value),
     tasa_mutacion:    parseFloat(document.getElementById('p-mut').value),
@@ -467,123 +568,17 @@ function getParams() {
   };
 }
 
-// ── Dibujar tablero ──────────────────────────────────────────────────
-function dibujarTablero(solucion, conflictosIdx) {
-  const n = solucion.length;
-  const wrap = document.getElementById('board-wrap');
-  const board = document.getElementById('board');
-  const placeholder = document.getElementById('board-placeholder');
-
-  const maxSize = Math.min(wrap.offsetWidth - 40, wrap.offsetHeight - 20, 480);
-  const cell = Math.max(20, Math.floor(maxSize / n));
-
-  board.style.gridTemplateColumns = `repeat(${n}, ${cell}px)`;
-  board.innerHTML = '';
-
-  // Detectar conflictos
-  const confl = new Set();
-  for (let i = 0; i < n; i++) {
-    for (let j = i+1; j < n; j++) {
-      if (Math.abs(i - j) === Math.abs(solucion[i] - solucion[j])) {
-        confl.add(i); confl.add(j);
-      }
-    }
-  }
-
-  for (let row = 0; row < n; row++) {
-    for (let col = 0; col < n; col++) {
-      const div = document.createElement('div');
-      div.className = 'cell';
-      div.style.width  = cell + 'px';
-      div.style.height = cell + 'px';
-      div.style.fontSize = Math.max(10, cell - 10) + 'px';
-
-      const hasQueen = solucion[col] === row;
-      const isConfl  = hasQueen && confl.has(col);
-
-      if (isConfl)     div.classList.add('conflict');
-      else if (hasQueen) div.classList.add('queen');
-      else if ((row + col) % 2 === 0) div.classList.add('light');
-      else                            div.classList.add('dark');
-
-      if (hasQueen) {
-        const span = document.createElement('span');
-        span.className = 'piece';
-        span.textContent = '♛';
-        div.appendChild(span);
-      }
-      board.appendChild(div);
-    }
-  }
-
-  placeholder.style.display = 'none';
-  board.style.display = 'grid';
-}
-
-// ── Dibujar gráfica de evolución ─────────────────────────────────────
-function dibujarGrafica(historial, aptMax) {
-  const canvas = document.getElementById('evo-chart');
-  const ctx = canvas.getContext('2d');
-  const W = canvas.offsetWidth;
-  const H = 120;
-  canvas.width  = W * devicePixelRatio;
-  canvas.height = H * devicePixelRatio;
-  ctx.scale(devicePixelRatio, devicePixelRatio);
-
-  const pad = { t:10, r:10, b:24, l:40 };
-  const w = W - pad.l - pad.r;
-  const h = H - pad.t - pad.b;
-
-  ctx.clearRect(0, 0, W, H);
-
-  const n = historial.length;
-  if (n < 2) return;
-
-  // Fondo
-  ctx.fillStyle = '#12121f';
-  ctx.fillRect(0, 0, W, H);
-
-  // Línea de óptimo
-  const yOpt = pad.t + h * (1 - aptMax / aptMax);
-  ctx.strokeStyle = '#10b98140';
-  ctx.setLineDash([4, 3]);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(pad.l, pad.t);
-  ctx.lineTo(W - pad.r, pad.t);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Curva de aptitud
-  ctx.beginPath();
-  ctx.strokeStyle = '#7c3aed';
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < n; i++) {
-    const x = pad.l + (i / (n - 1)) * w;
-    const y = pad.t + h * (1 - historial[i] / aptMax);
-    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-
-  // Relleno bajo la curva
-  ctx.lineTo(pad.l + w, pad.t + h);
-  ctx.lineTo(pad.l, pad.t + h);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(124,58,237,0.12)';
-  ctx.fill();
-
-  // Eje X labels
-  ctx.fillStyle = '#475569';
-  ctx.font = '10px JetBrains Mono, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('0', pad.l, H - 4);
-  ctx.fillText(n, W - pad.r, H - 4);
-  ctx.fillText('Gen', pad.l + w/2, H - 4);
-
-  // Eje Y labels
-  ctx.textAlign = 'right';
-  ctx.fillText('0', pad.l - 4, pad.t + h + 3);
-  ctx.fillText(aptMax, pad.l - 4, pad.t + 4);
+// ── Validación ───────────────────────────────────────────────────────
+function validarParams(p) {
+  const errs = [];
+  if (!p.n || p.n < 1 || p.n > 30)                        errs.push('N debe estar entre 1 y 30.');
+  if (!p.num_reinas || p.num_reinas < 1)                   errs.push('Número de reinas ≥ 1.');
+  if (p.num_reinas > p.n)                                  errs.push(`Reinas (${p.num_reinas}) no puede superar N (${p.n}).`);
+  if (p.tam_poblacion < 2)                                 errs.push('Población ≥ 2.');
+  if (p.max_generaciones < 1)                              errs.push('Generaciones ≥ 1.');
+  if (p.tasa_mutacion < 0 || p.tasa_mutacion > 1)          errs.push('Mutación en [0, 1].');
+  if (p.elite_ratio < 0 || p.elite_ratio > 0.5)            errs.push('Élite en [0, 0.5].');
+  return errs;
 }
 
 // ── Ejecutar algoritmo ───────────────────────────────────────────────
@@ -601,13 +596,14 @@ async function ejecutar() {
 
   document.getElementById('btn-run').disabled  = true;
   document.getElementById('btn-stop').disabled = false;
-  document.getElementById('log').innerHTML     = '';
   document.getElementById('result-card').style.display = 'none';
   document.getElementById('chart-card').style.display  = 'none';
+  clearLog();
   setProgress(5, '⏳ Enviando petición...');
 
-  log(`🚀 N=${params.n} | Pob=${params.tam_poblacion} | Gen=${params.max_generaciones}`, 'info');
-  log(`   Selección: ${params.metodo_seleccion.toUpperCase()} | Mut: ${params.tasa_mutacion.toFixed(2)}`);
+  log(`🚀 N=${params.n} | Reinas=${params.num_reinas} | Pob=${params.tam_poblacion} | Gen=${params.max_generaciones}`, 'info');
+  log(`   Mutación=${params.tasa_mutacion.toFixed(2)} | Método=${params.metodo_seleccion.toUpperCase()} | Élite=${params.elite_ratio.toFixed(2)}`);
+  log('─'.repeat(44), 'dim');
 
   // Animar barra mientras espera
   let fakePct = 5;
@@ -627,7 +623,8 @@ async function ejecutar() {
     const data = await resp.json();
 
     if (!resp.ok) {
-      log('❌ Error: ' + (data.detalle ? data.detalle.join(', ') : data.error), 'err');
+      const detalle = data.detalle ? data.detalle.join('\n   ') : (data.error || 'Error desconocido');
+      log('❌ Error del servidor:\n   ' + detalle, 'err');
       setProgress(0, 'Error');
       return;
     }
@@ -637,12 +634,12 @@ async function ejecutar() {
   } catch(e) {
     clearInterval(fakeTimer);
     if (e.name === 'AbortError') {
-      log('⏹ Detenido.', 'warn');
+      log('⏹ Detenido por el usuario.', 'warn');
       setProgress(0, 'Detenido');
     } else {
       log('❌ No se pudo conectar con la API.', 'err');
       log(`   URL: ${apiUrl}/resolver`, 'err');
-      log('   Verifica que el servidor Render esté activo.', 'warn');
+      log('   Verifica que el servidor en Render esté activo.', 'warn');
       setProgress(0, 'Error de conexión');
     }
   } finally {
@@ -652,69 +649,173 @@ async function ejecutar() {
   }
 }
 
-// ── Mostrar resultado ────────────────────────────────────────────────
-function mostrarResultado(data, params) {
-  const resuelto = data.resuelto;
-  const color    = resuelto ? 'var(--success)' : 'var(--warn)';
-  const texto    = resuelto ? '✅ RESUELTA' : '⚠ APROX.';
-
-  // Badges
-  document.getElementById('v-estado').textContent    = texto;
-  document.getElementById('v-conflictos').textContent = data.conflictos;
-  document.getElementById('v-aptitud').textContent   = data.aptitud;
-  document.getElementById('v-gen').textContent       = data.iteraciones;
-  document.getElementById('v-tiempo').textContent    = data.tiempo_segundos?.toFixed(3) ?? '—';
-  document.getElementById('v-n').textContent         = params.n;
-  document.getElementById('v-cromo').textContent     = 'Cromosoma: [' + data.solucion.join(', ') + ']';
-
-  const bEstado = document.getElementById('b-estado');
-  bEstado.className = 'badge ' + (resuelto ? 'success' : 'warn');
-
-  document.getElementById('result-card').style.display = 'block';
-
-  // Log
-  log('─'.repeat(38));
-  log(resuelto ? '✅ SOLUCIÓN PERFECTA' : '⚠ Mejor aproximación', resuelto ? 'ok' : 'warn');
-  log(`   Conflictos: ${data.conflictos} | Aptitud: ${data.aptitud}`);
-  log(`   Gen: ${data.iteraciones} | Tiempo: ${data.tiempo_segundos?.toFixed(3)}s`);
-
-  setProgress(100, resuelto ? '✅ Solución encontrada' : '⚠ Terminado', resuelto);
-
-  // Tablero
-  dibujarTablero(data.solucion);
-
-  // Gráfica
-  if (data.historial_aptitud?.length > 1) {
-    document.getElementById('chart-card').style.display = 'block';
-    setTimeout(() => {
-      const aptMax = params.n * (params.n - 1) / 2;
-      dibujarGrafica(data.historial_aptitud, aptMax);
-    }, 50);
-  }
-}
-
 // ── Detener ──────────────────────────────────────────────────────────
 function detener() {
   if (abortCtrl) abortCtrl.abort();
 }
 
-// ── Validación ───────────────────────────────────────────────────────
-function validarParams(p) {
-  const errs = [];
-  if (p.n < 1 || p.n > 30)               errs.push('N debe estar entre 1 y 30.');
-  if (p.tam_poblacion < 2)               errs.push('Población ≥ 2.');
-  if (p.max_generaciones < 1)            errs.push('Generaciones ≥ 1.');
-  if (p.tasa_mutacion < 0 || p.tasa_mutacion > 1) errs.push('Mutación en [0,1].');
-  return errs;
+// ── Mostrar resultado ────────────────────────────────────────────────
+function mostrarResultado(data, params) {
+  const resuelto = data.resuelto;
+  const texto    = resuelto ? '✅ RESUELTA' : '⚠ APROX.';
+
+  document.getElementById('v-estado').textContent     = texto;
+  document.getElementById('v-conflictos').textContent  = data.conflictos;
+  document.getElementById('v-aptitud').textContent    = data.aptitud;
+  document.getElementById('v-gen').textContent        = data.iteraciones;
+  document.getElementById('v-tiempo').textContent     = data.tiempo_segundos?.toFixed(3) ?? '—';
+  document.getElementById('v-n').textContent          = params.num_reinas ?? params.n;
+  document.getElementById('v-cromo').textContent      = 'Cromosoma: [' + data.solucion.join(', ') + ']';
+
+  const bEstado = document.getElementById('b-estado');
+  bEstado.className = 'badge ' + (resuelto ? 'success' : 'warn');
+  document.getElementById('result-card').style.display = 'block';
+
+  // Log
+  log('─'.repeat(44), 'dim');
+  log(resuelto ? '✅ SOLUCIÓN PERFECTA' : '⚠  Mejor aproximación encontrada', resuelto ? 'ok' : 'warn');
+  log(`   Aptitud: ${data.aptitud}  |  Conflictos: ${data.conflictos}`);
+  log(`   Gen: ${data.iteraciones}  |  Tiempo: ${data.tiempo_segundos?.toFixed(3)}s`);
+  log(`   Cromosoma: [${data.solucion.join(', ')}]`, 'info');
+
+  setProgress(100, resuelto ? '✅ Solución encontrada' : '⚠ Terminado', resuelto);
+
+  // Tablero
+  dibujarTablero(data.solucion, params.n ?? data.solucion.length);
+
+  // Gráfica
+  if (data.historial_aptitud?.length > 1) {
+    document.getElementById('chart-card').style.display = 'block';
+    const aptMax = (params.num_reinas ?? params.n) * ((params.num_reinas ?? params.n) - 1) / 2;
+    setTimeout(() => dibujarGrafica(data.historial_aptitud, aptMax), 50);
+  }
 }
 
-// ── Mostrar/ocultar k según método ───────────────────────────────────
-document.querySelectorAll('input[name="metodo"]').forEach(r => {
-  r.addEventListener('change', () => {
-    document.getElementById('k-field').style.opacity =
-      r.value === 'torneo' ? '1' : '0.35';
-  });
-});
+// ── Dibujar tablero ──────────────────────────────────────────────────
+function dibujarTablero(solucion, n) {
+  const wrap        = document.getElementById('board-wrap');
+  const board       = document.getElementById('board');
+  const placeholder = document.getElementById('board-placeholder');
+
+  const nr = solucion.length;
+  const maxSize = Math.min(wrap.offsetWidth - 20, 500);
+  const cell = Math.max(18, Math.floor(maxSize / n));
+
+  board.style.gridTemplateColumns = `repeat(${n}, ${cell}px)`;
+  board.innerHTML = '';
+
+  // Detectar columnas en conflicto (igual que interface.py v2.0)
+  const confl = new Set();
+  for (let i = 0; i < nr; i++) {
+    for (let j = i + 1; j < nr; j++) {
+      if (solucion[i] === solucion[j] ||
+          Math.abs(i - j) === Math.abs(solucion[i] - solucion[j])) {
+        confl.add(i);
+        confl.add(j);
+      }
+    }
+  }
+
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      const div = document.createElement('div');
+      div.className = 'cell';
+      div.style.width  = cell + 'px';
+      div.style.height = cell + 'px';
+      div.style.fontSize = Math.max(10, cell - 10) + 'px';
+
+      const hasQueen = col < nr && solucion[col] === row;
+      const isConfl  = hasQueen && confl.has(col);
+
+      if (isConfl)       div.classList.add('conflict');
+      else if (hasQueen) div.classList.add('queen');
+      else if ((row + col) % 2 === 0) div.classList.add('light');
+      else               div.classList.add('dark');
+
+      if (hasQueen) {
+        const span = document.createElement('span');
+        span.className = 'piece';
+        span.textContent = '♛';
+        div.appendChild(span);
+      }
+      board.appendChild(div);
+    }
+  }
+
+  placeholder.style.display = 'none';
+  board.style.display = 'grid';
+}
+
+// ── Dibujar gráfica de evolución ─────────────────────────────────────
+function dibujarGrafica(historial, aptMax) {
+  const canvas = document.getElementById('evo-chart');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 600;
+  const H = 120;
+  canvas.width  = W * devicePixelRatio;
+  canvas.height = H * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+
+  const pad = { t: 10, r: 14, b: 24, l: 40 };
+  const w = W - pad.l - pad.r;
+  const h = H - pad.t - pad.b;
+  const n = historial.length;
+  if (n < 2 || aptMax <= 0) return;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#12121f';
+  ctx.fillRect(0, 0, W, H);
+
+  // Línea de óptimo
+  ctx.strokeStyle = 'rgba(16,185,129,0.4)';
+  ctx.setLineDash([4, 3]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t);
+  ctx.lineTo(W - pad.r, pad.t);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Área bajo la curva
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const x = pad.l + (i / (n - 1)) * w;
+    const y = pad.t + h * (1 - historial[i] / aptMax);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.lineTo(pad.l + w, pad.t + h);
+  ctx.lineTo(pad.l, pad.t + h);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(124,58,237,0.12)';
+  ctx.fill();
+
+  // Línea de la curva
+  ctx.beginPath();
+  ctx.strokeStyle = '#7c3aed';
+  ctx.lineWidth   = 1.8;
+  for (let i = 0; i < n; i++) {
+    const x = pad.l + (i / (n - 1)) * w;
+    const y = pad.t + h * (1 - historial[i] / aptMax);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Etiquetas ejes
+  ctx.fillStyle  = '#475569';
+  ctx.font       = '10px JetBrains Mono, monospace';
+  ctx.textAlign  = 'right';
+  ctx.fillText('0',      pad.l - 4, pad.t + h + 3);
+  ctx.fillText(aptMax,   pad.l - 4, pad.t + 4);
+  ctx.textAlign = 'center';
+  ctx.fillText('0',      pad.l,     H - 4);
+  ctx.fillText(n,        W - pad.r, H - 4);
+  ctx.fillText('Generación', pad.l + w / 2, H - 4);
+
+  // Label óptimo
+  ctx.fillStyle  = 'rgba(16,185,129,0.7)';
+  ctx.textAlign  = 'right';
+  ctx.fillText(`Óptimo (${aptMax})`, W - pad.r, pad.t - 1);
+}
 </script>
 </body>
 </html>
